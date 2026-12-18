@@ -1,0 +1,45 @@
+# Changelog
+
+## [0.4.1] - 2026-12-17 — Dual POV Prototipe: Akun Pelanggan & Admin
+### Added
+- `src/components/AdminDashboardTab.tsx`: Halaman profil **Admin** (tertulis jelas `Peran: Admin`) lengkap dengan ringkasan kedai, daftar pelanggan loyal dari koleksi `users`, dan ringkasan dokumen tunggal `config/catalog`.
+- Switcher 1-ketuk **POV Pelanggan** / **POV Admin** di bawah header agar pengguna dapat membandingkan kedua sudut pandang antarmuka secara instan.
+
+### Changed
+- `.agent/data_schema.md`, `src/types/database.ts`, `src/services/mockApi.ts`: Menambahkan field `role: 'customer' | 'admin'` pada `users/{phone}` dan menyediakan dua akun prototipe utama bernama **Pelanggan** (`role: 'customer'`) dan **Admin** (`role: 'admin'`).
+- `src/App.tsx`, `src/components/BottomNav.tsx`, `src/components/HomeTab.tsx`, `src/components/KasirTab.tsx`, `src/components/WhatsAppLoginModal.tsx`: Memisahkan navigasi dan tampilan UI berdasarkan peran — Pelanggan melihat `Home`, `Rewards`, `Squad` dengan label profil `Peran: Pelanggan`, sedangkan Admin melihat `Kasir POS`, `Validasi`, dan `Admin` dengan label profil `Peran: Admin`.
+
+## [0.4.0] - 2026-12-17 — T1.5 & T1.6: Tab Coffee Squad & Kasir Simulator (Fase 1 Selesai)
+### Added
+- `src/components/SquadTab.tsx`: Tab Coffee Squad dengan kartu kode referral, tombol salin kode & tautan ajakan WhatsApp, statistik komisi 2-tier (Tier 1 +25 pts, Tier 2 +5 pts, total komisi), serta pembuat tautan **Group Order** (patungan ngopi) lengkap dengan estimasi stamp/poin host dan daftar link aktif.
+- `src/components/KasirTab.tsx`: Tab Kasir Simulator (Merchant Demo) dengan mode **POS & QR Dinamis** (pemilih menu dari `config/catalog`, generator QR transaksi kedaluwarsa 15 menit berlatar putih `#FFFFFF`, hitungan mundur live, tombol **"Simulasikan Pelanggan Scan"** dengan rincian update ledger/streak/referral) serta mode **Validasi Voucher** pelanggan (`redeemVoucherAtPos` + pengisi kode uji cepat).
+
+### Changed
+- `src/App.tsx`: Menghubungkan keempat tab utama (`Home`, `Rewards`, `Squad`, `Kasir`) dan state `groupOrders` sehingga seluruh prototipe Fase 1 beroperasi penuh end-to-end.
+
+## [0.3.0] - 2026-12-17 — T1.3 & T1.4: Tab Home (Loyalty Card) & Tab Rewards / My Vouchers
+### Added
+- `src/components/HomeTab.tsx`: Kartu Member Digital lengkap dengan grid 10 stamp (5x2), saldo poin & tanggal kedaluwarsa (`tabular-nums`), indikator habit streak harian 3-hari (+20 poin), tombol utama "Scan QR Klaim", ringkasan voucher & sisa masa poin, serta 5 riwayat transaksi terakhir.
+- `src/components/ScanQRModal.tsx`: Modal pemindaian & input token QR transaksi dengan hitungan mundur kedaluwarsa 15 menit secara live, tombol simulasi scan 1-ketuk untuk QR aktif dari kasir, generator QR contoh bila kosong, serta kartu konfirmasi rincian stamp, poin, bonus streak, dan payout referral 2-tier.
+- `src/components/RewardsTab.tsx`: Tab Rewards & My Vouchers dengan switcher Katalog Hadiah / Voucher Saya, filter kategori (Semua, Minuman, Merchandise), alur penukaran hadiah terhubung ke `redeemReward`, serta daftar voucher aktif dan riwayat voucher.
+- `src/components/VoucherQRModal.tsx` & `src/components/QrCodeMatrix.tsx`: Modal QR Voucher kontras tinggi di atas kanvas putih murni (`#FFFFFF`) dengan padding 20px sesuai `.agent/design.md` dan tombol salin kode voucher untuk kasir.
+
+### Changed
+- `src/App.tsx`: Menghubungkan tab `Home` dan `Rewards` ke komponen penuh dengan sinkronisasi data otomatis setelah klaim QR atau penukaran hadiah.
+
+## [0.2.0] - 2026-11-24 — T1.1 & T1.2: Data Contracts, Mock API Engine & Mobile-First App Shell
+### Added
+- `src/types/database.ts`: Interface TypeScript lengkap yang 100% sinkron dengan `.agent/data_schema.md` (`users/{phone}`, `transactions/{tx_id}`, `vouchers/{voucher_id}`, dokumen tunggal `config/catalog`, Group Order, dan kontrak request/response API).
+- `src/services/mockApi.ts`: Engine simulasi persisten (`localStorage`) dengan seed data realistis dan fungsi async `loginWithWhatsApp` (anti self-referral & welcome voucher), `createPosTransaction` (QR dinamis 15 menit), `claimTransactionQR` (single-use, streak 3 hari +20 poin, expiry 90 hari, bonus referral 2-tier +25/+5 poin), `redeemReward`, `redeemVoucherAtPos`, dan `createGroupOrder`.
+- `src/components/BottomNav.tsx`: Navigasi bawah mobile-first (`sticky bottom-0`, tinggi `64px`) berisi 4 tab (`Home`, `Rewards`, `Squad`, `Kasir`) dengan badge jumlah voucher aktif.
+- `src/components/WhatsAppLoginModal.tsx`: Modal login cepat tanpa password via Nomor WhatsApp (dengan normalisasi `628...`, opsional nama & kode referral untuk member baru, serta switcher akun demo cepat).
+
+### Changed
+- `src/App.tsx`: Dibangun ulang menjadi App Shell Mobile-First (`max-w-[430px]`) bertema Warm Specialty Coffee (`#FAF7F2` & `#2C1810`) lengkap dengan header Espresso Dark, tombol Install PWA, tombol sesi WhatsApp, dan pratinjau data live untuk keempat tab.
+- `src/index.css`, `index.html`, `vite.config.ts`, `src/components/PWAInstallButton.tsx`: Diselaraskan dengan token warna `#FAF7F2`, `#2C1810`, `#D97706`, dan `#15803D` sesuai `.agent/design.md`.
+
+## [0.1.0] - 2026-11-24 — Project Initialization
+### Added
+- Struktur dokumentasi agen (`AGENTS.md`, `.agent/boot.md`, `.agent/wrap_up.md`, `.agent/rules.md`, `.agent/design.md`, `.agent/data_schema.md`, `.agent/tasks.md`).
+- Dokumentasi produk dan diagram alur (`docs/PRD.md`, `docs/USER_FLOWS.md`).
+- Boilerplate proyek React + Vite + Tailwind CSS + Lucide React.

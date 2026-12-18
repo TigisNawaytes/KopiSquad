@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#2C1B12" />
+  <circle cx="256" cy="256" r="184" fill="#3A2418" />
+  <!-- Coffee steam -->
+  <path
+    d="M214 148c0-18 14-24 14-40M256 140c0-20 14-26 14-44M298 148c0-18 14-24 14-40"
+    stroke="#D99B66"
+    stroke-width="14"
+    stroke-linecap="round"
+  />
+  <!-- Espresso cup body -->
+  <path
+    d="M158 192h176v96c0 48.6-39.4 88-88 88s-88-39.4-88-88v-96z"
+    fill="#FAF6F1"
+  />
+  <!-- Crema accent rim -->
+  <rect x="172" y="206" width="148" height="22" rx="11" fill="#9A5226" />
+  <!-- Cup handle -->
+  <path
+    d="M334 214h24c22.1 0 40 17.9 40 40s-17.9 40-40 40h-24"
+    stroke="#FAF6F1"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Saucer -->
+  <rect x="136" y="388" width="240" height="22" rx="11" fill="#D99B66" />
+</svg>

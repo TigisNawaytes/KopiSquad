@@ -1,0 +1,23 @@
+# Project: KopiSquad — Web App Loyalty, 2-Tier Referral & Group Order
+
+## Ringkasan Proyek
+Aplikasi Progressive Web App (PWA) berbasis mobile-first untuk retensi pelanggan kedai kopi tanpa perlu instalasi aplikasi native. Menggabungkan sistem kupon digital (Tiered Stamp), referral 2 tingkat ("Coffee Squad"), dan patungan beli kopi ("Group Order").
+
+## Tech Stack
+- **Frontend:** React, Vite, TypeScript, Tailwind CSS, Lucide React (Gaya komponen: shadcn/ui)
+- **Backend & Database (Target Fase 2–3):** Firebase Hosting, Cloud Firestore, Cloud Functions (Gen 2 / TypeScript)
+- **Integrations:** WhatsApp Gateway API (OTP & Notifikasi), Midtrans/Xendit (QRIS Dinamis)
+
+## Workflow Wajib Agen (Setiap Sesi)
+1. **Mulai Sesi (`Boot`):** Baca `.agent/boot.md`, periksa `.agent/tasks.md` untuk memilih 1 atomic task, dan tinjau `.agent/rules.md`.
+2. **Eksekusi Kode:**
+   - Semua struktur data WAJIB mengikuti kontrak di `.agent/data_schema.md`.
+   - Semua komponen UI WAJIB mengikuti panduan visual dan ergonomi di `.agent/design.md`.
+3. **Tutup Sesi (`Wrap Up`):** Jalankan checklist di `.agent/wrap_up.md` (verifikasi build, centang `tasks.md`, dan tulis ringkasan di `changelog.md`).
+
+## Peta Dokumentasi
+- **Spesifikasi Produk & Unit Economics:** `docs/PRD.md`
+- **Diagram Alur Sistem:** `docs/USER_FLOWS.md`
+- **Kontrak Skema Database:** `.agent/data_schema.md`
+- **Panduan UI/UX & Palet Warna:** `.agent/design.md`
+- **Aturan Keras & Biaya Server:** `.agent/rules.md`

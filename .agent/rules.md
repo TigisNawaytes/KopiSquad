@@ -1,0 +1,17 @@
+# Hard Rules & Architecture Guardrails
+
+Aturan di bawah ini bersifat **MUTLAK** dan tidak boleh dilanggar di seluruh siklus pengembangan:
+
+## 1. Firebase & Cloud Cost Guard (Anti-Tagihan Bengkak)
+- **DILARANG** memasang real-time listener (`onSnapshot`) pada halaman pelanggan. Gunakan standar fetch (`getDoc` / REST) dengan state/local caching. `onSnapshot` hanya diizinkan pada layar Kasir/Merchant jika diperlukan.
+- **WAJIB** menyimpan seluruh katalog menu dan daftar hadiah penukaran dalam **1 dokumen tunggal** (`config/catalog`), bukan dokumen terpisah per item.
+- **WAJIB** membatasi query riwayat transaksi pelanggan maksimal `limit(10)` dengan pagination.
+
+## 2. Integritas Poin, Voucher & Referral (Zero-Bug Policy)
+- Pada arsitektur produksi (Fase 2+), seluruh penambahan/pengurangan poin dan pencairan komisi referral **WAJIB** dijalankan di backend (Cloud Functions) menggunakan `db.runTransaction()`, **TIDAK PERNAH** langsung dari client/frontend.
+- Setiap QR klaim transaksi bersifat sekali pakai (`status: 'CLAIMED'`) dan memiliki batas kedaluwarsa **15 menit** sejak diterbitkan.
+- Sistem referral dibatasi maksimal **2 Tier** dan wajib menolak jika `referrer_phone === referee_phone` (anti self-referral).
+
+## 3. Autentikasi & Integrasi Eksternal
+- **DILARANG** menggunakan Firebase Phone Auth (SMS OTP) karena biaya mahal dan rawan serangan SMS pumping. Gunakan login berbasis Nomor WhatsApp melalui WhatsApp Gateway API.
+- Pada Fase 1 (Prototipe UI), seluruh pemanggilan backend diisolasi di dalam `src/services/mockApi.ts` dengan struktur request/response yang siap ditukar ke Firebase SDK.
