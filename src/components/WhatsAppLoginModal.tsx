@@ -231,8 +231,8 @@ export function WhatsAppLoginModal({
                         </p>
                         <p className="text-[11px] text-stone-500 truncate">
                           {isAdmin
-                            ? 'Akses Kasir POS, QR Dinamis, Validasi & Data Pelanggan'
-                            : 'Akses Kartu Stamp, Scan QR, Rewards & Coffee Squad'}
+                            ? 'Akses Kasir POS, Update Poin Member, Validasi & Data Pelanggan'
+                            : 'Akses Kartu Stamp, ID Member, Rewards & Coffee Squad'}
                         </p>
                       </div>
                     </div>

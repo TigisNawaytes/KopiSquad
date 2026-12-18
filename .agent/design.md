@@ -18,5 +18,5 @@ Aplikasi ini digunakan oleh pelanggan kedai kopi sambil berdiri di depan kasir a
 
 ## 4. Tipografi & Komponen (Gaya shadcn/ui)
 - **Font:** Sans-serif bersih (`Inter` / system-ui). Gunakan `tabular-nums` untuk semua angka poin, saldo rupiah, dan hitungan mundur (*countdown*) kedaluwarsa QR.
-- **Kartu Member Digital (Hero Card):** Tampilkan nama/nomor WA pelanggan, visualisasi slot stamp (grid 5x2 atau 10 lingkaran stempel dengan ikon biji kopi/cangkir), indikator *Streak* harian, dan tombol besar **"Scan QR Klaim"**.
-- **QR Code Display:** Setiap tampilan QR Code (baik QR Voucher pelanggan maupun QR Transaksi kasir) wajib memiliki latar belakang putih bersih (`#FFFFFF`) dengan padding minimal `16px` agar mudah dipindai kamera.
+- **Kartu Member Digital (Hero Card):** Tampilkan nama/nomor WA pelanggan, **ID Member** (misal `KS-7890`) besar & kontras untuk dibacakan/tunjukkan ke kasir, visualisasi slot stamp (grid 5x2), dan indikator *Streak* harian.
+- **QR Code Display (khusus Voucher):** Tampilan QR Voucher pelanggan wajib memiliki latar belakang putih bersih (`#FFFFFF`) dengan padding minimal `16px` agar mudah dipindai. QR transaksi kasir tidak digunakan lagi (kasir lookup ID member).

@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0] - 2026-12-18 — Kasir Member Lookup: Poin Langsung Masuk, Tanpa QR Transaksi & Tanpa QRIS
+### Added
+- `member_id` (kode pendek, misal `KS-7890`) pada profil pelanggan (`users/{phone}`), dibuat otomatis unik saat registrasi.
+- `searchCustomers(query)` di mock API: cari member berdasarkan ID Member, nomor WhatsApp, atau nama (maks. 8 hasil, hanya untuk admin/kasir).
+- `processPosTransaction({phone, items})`: kasir pilih member → input pesanan → simpan; stamp, poin, streak harian, expiry 90 hari, dan payout referral 2-tier langsung terupdate atomik dalam satu langkah.
+- Kartu **ID Member** besar di HomeTab untuk ditunjukkan/dibacakan ke kasir.
+
+### Changed
+- `KasirTab`: mengganti alur QR transaksi dinamis menjadi pencarian member + mini POS + tombol simpan transaksi; menampilkan saldo terbaru, bonus streak & payout referral; riwayat transaksi kasir menampilkan nama member.
+- `HomeTab`: menghapus tombol "Scan QR Klaim" dan modal ScanQRModal; teks guest/empty state diarahkan ke ID Member.
+- `App.tsx`, `WhatsAppLoginModal`, `AdminDashboardTab`: menyesuaikan props & copy (tanpa QR Dinamis).
+- `docs/PRD.md`, `docs/USER_FLOWS.md`, `.agent/rules.md`, `.agent/data_schema.md`, `.agent/design.md`, `.agent/tasks.md`: alur kasir lookup member, tanpa QR transaksi, tanpa QRIS dinamis/payment gateway/self-checkout (pembayaran tetap di kasir).
+- `STORAGE_KEY` mock dinaikkan ke `kopisquad_mock_db_v3` (seed skema baru).
+
+### Removed
+- `src/components/ScanQRModal.tsx`, fungsi `createPosTransaction` & `claimTransactionQR`, tipe `ClaimTransactionQR*`/`CreatePosTransaction*`.
+
 ## [0.4.1] - 2026-12-17 — Dual POV Prototipe: Akun Pelanggan & Admin
 ### Added
 - `src/components/AdminDashboardTab.tsx`: Halaman profil **Admin** (tertulis jelas `Peran: Admin`) lengkap dengan ringkasan kedai, daftar pelanggan loyal dari koleksi `users`, dan ringkasan dokumen tunggal `config/catalog`.

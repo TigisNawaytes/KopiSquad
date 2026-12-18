@@ -1,4 +1,3 @@
-import {useState} from 'react';
 import {
   ArrowRight,
   CalendarClock,
@@ -6,24 +5,21 @@ import {
   Coffee,
   Flame,
   Gift,
+  IdCard,
   LogIn,
-  QrCode,
   Receipt,
   Ticket,
 } from 'lucide-react';
 import {formatWhatsAppDisplay} from '../services/mockApi';
 import type {
   AppTab,
-  ClaimTransactionQRResult,
   TransactionRecord,
   UserProfile,
 } from '../types/database';
-import {ScanQRModal} from './ScanQRModal';
 
 interface HomeTabProps {
   currentUser: UserProfile | null;
   transactions: TransactionRecord[];
-  unclaimedTransactions: TransactionRecord[];
   activeVoucherCount: number;
   onOpenLogin: () => void;
   onNavigateTab: (tab: AppTab) => void;
@@ -68,26 +64,12 @@ function daysUntil(iso: string): number {
 export function HomeTab({
   currentUser,
   transactions,
-  unclaimedTransactions,
   activeVoucherCount,
   onOpenLogin,
   onNavigateTab,
   onDataRefresh,
   onToast,
 }: HomeTabProps) {
-  const [isScanModalOpen, setIsScanModalOpen] = useState(false);
-
-  const handleClaimSuccess = (result: ClaimTransactionQRResult) => {
-    void onDataRefresh();
-    const bonusNote =
-      result.streak_bonus_points > 0
-        ? ` (+${result.streak_bonus_points} bonus streak!)`
-        : '';
-    onToast(
-      `+${result.transaction.stamps_earned} Stamp & +${result.transaction.points_earned} Poin masuk${bonusNote}`,
-    );
-  };
-
   if (!currentUser) {
     return (
       <section aria-label="Beranda Tamu KopiSquad" className="space-y-4">
@@ -100,9 +82,9 @@ export function HomeTab({
               Kumpulkan 10 Stamp, Gratis Kopi Pilihanmu
             </h1>
             <p className="mt-1.5 text-xs leading-relaxed text-stone-300">
-              Masuk di bawah 10 detik cukup dengan nomor WhatsApp. Scan QR di
-              kasir untuk mengumpulkan stamp, poin belanja, dan bonus Coffee
-              Squad.
+              Masuk di bawah 10 detik cukup dengan nomor WhatsApp. Tunjukkan ID
+              Member ke kasir setiap belanja untuk mengumpulkan stamp, poin,
+              dan bonus Coffee Squad.
             </p>
           </div>
           <button
@@ -144,11 +126,6 @@ export function HomeTab({
   const expiryDaysLeft = daysUntil(currentUser.points_expires_at);
   const streakStep = currentUser.streak_days === 0 ? 0 : ((currentUser.streak_days - 1) % 3) + 1;
   const recentFiveTransactions = transactions.slice(0, 5);
-  const activeQrCount = unclaimedTransactions.filter(
-    (tx) =>
-      tx.status === 'UNCLAIMED' &&
-      new Date(tx.expires_at).getTime() > Date.now(),
-  ).length;
 
   return (
     <section aria-label="Kartu Member KopiSquad" className="space-y-4">
@@ -273,20 +250,19 @@ export function HomeTab({
           </div>
         </div>
 
-        {/* Primary CTA: Scan QR Klaim */}
-        <button
-          type="button"
-          onClick={() => setIsScanModalOpen(true)}
-          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#D97706] px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-amber-700 active:scale-[0.98] transition cursor-pointer"
-        >
-          <QrCode className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>Scan QR Klaim</span>
-          {activeQrCount > 0 && (
-            <span className="ml-0.5 text-xs font-semibold text-amber-100 tabular-nums">
-              ({activeQrCount} aktif)
-            </span>
-          )}
-        </button>
+        {/* Member ID Card — tunjukkan ke kasir saat transaksi */}
+        <div className="rounded-2xl border border-amber-400/40 bg-[#D97706]/15 p-4 space-y-2 text-center">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
+            <IdCard className="h-4 w-4" aria-hidden="true" />
+            <span>Tunjukkan ID ini ke kasir setiap belanja</span>
+          </p>
+          <p className="font-mono text-3xl font-bold tracking-[0.15em] text-white tabular-nums">
+            {currentUser.member_id}
+          </p>
+          <p className="text-[11px] text-stone-300">
+            Poin &amp; stamp otomatis masuk begitu kasir menyimpan transaksi.
+          </p>
+        </div>
       </div>
 
       {/* Compact Quick Links Row */}
@@ -339,10 +315,11 @@ export function HomeTab({
         {recentFiveTransactions.length === 0 ? (
           <div className="py-6 text-center space-y-2">
             <p className="text-xs font-medium text-stone-600">
-              Belum ada riwayat transaksi yang diklaim.
+              Belum ada riwayat transaksi.
             </p>
             <p className="text-[11px] text-stone-500">
-              Tekan tombol <strong className="text-stone-700">Scan QR Klaim</strong> di atas setelah pesan kopi di kasir.
+              Tunjukkan <strong className="text-stone-700">ID Member</strong>{' '}
+              di atas ke kasir saat bayar; poin dan stamp akan langsung masuk.
             </p>
           </div>
         ) : (
@@ -375,15 +352,6 @@ export function HomeTab({
         )}
       </div>
 
-      {/* Scan QR Klaim Modal */}
-      <ScanQRModal
-        isOpen={isScanModalOpen}
-        user={currentUser}
-        unclaimedTransactions={unclaimedTransactions}
-        onClose={() => setIsScanModalOpen(false)}
-        onClaimSuccess={handleClaimSuccess}
-        onDemoQrCreated={onDataRefresh}
-      />
     </section>
   );
 }

@@ -181,9 +181,6 @@ export default function App() {
 
   const activeRole = currentUser?.role ?? 'customer';
   const activeCustomerVouchers = vouchers.filter((v) => v.status === 'ACTIVE');
-  const unclaimedTransactions = posTransactions.filter(
-    (tx) => tx.status === 'UNCLAIMED',
-  );
 
   return (
     <div className="min-h-screen bg-[#EDE7DF]">
@@ -308,6 +305,7 @@ export default function App() {
                   mode="pos"
                   adminUser={currentUser}
                   catalog={catalog}
+                  customers={customers}
                   posTransactions={posTransactions}
                   activeCustomerVouchers={allActiveVouchers}
                   onDataRefresh={() => hydrateData(false)}
@@ -320,6 +318,7 @@ export default function App() {
                   mode="voucher"
                   adminUser={currentUser}
                   catalog={catalog}
+                  customers={customers}
                   posTransactions={posTransactions}
                   activeCustomerVouchers={allActiveVouchers}
                   onDataRefresh={() => hydrateData(false)}
@@ -344,7 +343,6 @@ export default function App() {
                 <HomeTab
                   currentUser={currentUser}
                   transactions={transactions}
-                  unclaimedTransactions={unclaimedTransactions}
                   activeVoucherCount={activeCustomerVouchers.length}
                   onOpenLogin={() => setIsLoginModalOpen(true)}
                   onNavigateTab={setActiveTab}

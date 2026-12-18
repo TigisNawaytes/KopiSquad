@@ -10,15 +10,16 @@ sequenceDiagram
     actor Pelanggan as User A (Pelanggan)
     participant WA as WhatsApp Gateway
 
+    Pelanggan->>Kasir: Tunjukkan ID Member (misal KS-7890) / nomor WA
+    Kasir->>POS: Cari member (ID Member / No WA / Nama)
+    POS->>DB: searchCustomers(query)
+    DB-->>Kasir: Tampilkan nama, ID Member, stamp & poin member
     Kasir->>POS: Input pesanan (misal Rp65.000)
-    POS->>DB: Buat record transaksi (status: UNCLAIMED, exp: 15m)
-    POS-->>Kasir: Tampilkan QR Code Transaksi Dinamis
-    Pelanggan->>POS: Scan QR Code dari Web App
-    Pelanggan->>DB: Kirim token QR + Nomor WA User A
-    DB->>DB: Validasi token (belum diklaim & belum expired)
-    DB->>DB: Tambah Stamp & Poin User A (runTransaction)
-    alt User A punya Referrer Tier 1 & Tier 2
+    POS->>DB: processPosTransaction({phone, items}) (runTransaction)
+    DB->>DB: Hitung Stamp & Poin, update streak, reset expiry 90 hari
+    alt Member punya Referrer Tier 1 & Tier 2 (belanja >= Rp25.000)
         DB->>DB: Tambah +25 Poin ke Tier 1 & +5 Poin ke Tier 2
         DB->>WA: Kirim notif bonus poin ke Referrer
     end
-    DB-->>Pelanggan: Update kartu stamp & tampilkan konfirmasi sukses
+    DB-->>Kasir: Transaksi tersimpan (CLAIMED) + saldo terbaru member
+    DB-->>Pelanggan: Saldo stamp/poin terupdate saat app di-refresh

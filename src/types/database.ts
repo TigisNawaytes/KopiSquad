@@ -14,6 +14,7 @@ export interface UserSquadStats {
 /** Collection: `users/{phone}` */
 export interface UserProfile {
   phone: string;
+  member_id: string;
   name: string;
   role: UserRole;
   referral_code: string;
@@ -29,7 +30,7 @@ export interface UserProfile {
   created_at: string;
 }
 
-export type TransactionStatus = 'UNCLAIMED' | 'CLAIMED' | 'EXPIRED';
+export type TransactionStatus = 'CLAIMED';
 
 export interface ReferralPayout {
   tier1_phone: string | null;
@@ -38,10 +39,9 @@ export interface ReferralPayout {
   tier2_bonus: number;
 }
 
-/** Collection: `transactions/{tx_id}` */
+/** Collection: `transactions/{tx_id}` — langsung tercatat CLAIMED saat kasir menyimpan */
 export interface TransactionRecord {
   tx_id: string;
-  qr_token: string;
   amount_idr: number;
   items_summary: string;
   stamps_earned: number;
@@ -50,7 +50,6 @@ export interface TransactionRecord {
   claimed_by_phone: string | null;
   referral_payout: ReferralPayout | null;
   created_at: string;
-  expires_at: string;
   claimed_at: string | null;
 }
 
@@ -143,16 +142,13 @@ export interface PosOrderItemInput {
   quantity: number;
 }
 
-export interface CreatePosTransactionInput {
+/** Kasir memilih member lalu menyimpan transaksi + kredit poin dalam 1 langkah */
+export interface ProcessPosTransactionInput {
+  phone: string;
   items: PosOrderItemInput[];
 }
 
-export interface ClaimTransactionQRInput {
-  qr_token: string;
-  phone: string;
-}
-
-export interface ClaimTransactionQRResult {
+export interface ProcessPosTransactionResult {
   transaction: TransactionRecord;
   user: UserProfile;
   streak_bonus_points: number;

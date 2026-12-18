@@ -61,7 +61,7 @@ export function AdminDashboardTab({
         </div>
 
         <p className="text-xs leading-relaxed text-stone-300">
-          Akun ini memiliki akses khusus pengelola kedai: menerbitkan QR POS
+          Akun ini memiliki akses khusus pengelola kedai: kasir lookup member & update poin POS
           dinamis, memvalidasi voucher pelanggan, memantau pelanggan paling
           loyal, dan mengelola dokumen katalog tunggal.
         </p>

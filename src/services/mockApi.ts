@@ -1,13 +1,12 @@
 import type {
   CatalogConfig,
-  ClaimTransactionQRInput,
-  ClaimTransactionQRResult,
   CreateGroupOrderInput,
-  CreatePosTransactionInput,
   GroupOrderLineItem,
   GroupOrderRecord,
   LoginWithWhatsAppInput,
   LoginWithWhatsAppResult,
+  ProcessPosTransactionInput,
+  ProcessPosTransactionResult,
   ReferralPayout,
   RedeemRewardInput,
   RedeemRewardResult,
@@ -19,8 +18,7 @@ import type {
   VoucherRecord,
 } from '../types/database';
 
-const STORAGE_KEY = 'kopisquad_mock_db_v2';
-const QR_EXPIRY_MINUTES = 15;
+const STORAGE_KEY = 'kopisquad_mock_db_v3';
 const POINTS_EXPIRY_DAYS = 90;
 const VOUCHER_EXPIRY_DAYS = 30;
 const STREAK_BONUS_THRESHOLD = 3;
@@ -85,6 +83,16 @@ function buildReferralCode(name: string, phone: string): string {
   const prefix = cleanName.length >= 3 ? cleanName : 'KOPI';
   const suffix = phone.slice(-2);
   return `${prefix}${suffix}`;
+}
+
+function buildUniqueMemberId(
+  phone: string,
+  users: Record<string, UserProfile>,
+): string {
+  const used = new Set(Object.values(users).map((u) => u.member_id));
+  const base = `KS-${phone.slice(-4)}`;
+  if (!used.has(base)) return base;
+  return `KS-${randomAlphaNum(4)}`;
 }
 
 export function normalizeWhatsAppPhone(raw: string): string {
@@ -209,6 +217,7 @@ function createInitialState(): MockDatabaseState {
   const users: Record<string, UserProfile> = {
     [DEMO_CUSTOMER_PHONE]: {
       phone: DEMO_CUSTOMER_PHONE,
+      member_id: 'KS-7890',
       name: 'Pelanggan',
       role: 'customer',
       referral_code: 'PELA90',
@@ -229,6 +238,7 @@ function createInitialState(): MockDatabaseState {
     },
     [DEMO_ADMIN_PHONE]: {
       phone: DEMO_ADMIN_PHONE,
+      member_id: 'KS-0001',
       name: 'Admin',
       role: 'admin',
       referral_code: 'ADMN01',
@@ -249,6 +259,7 @@ function createInitialState(): MockDatabaseState {
     },
     '6289876543210': {
       phone: '6289876543210',
+      member_id: 'KS-3210',
       name: 'Rina Wijaya',
       role: 'customer',
       referral_code: 'RINA10',
@@ -269,6 +280,7 @@ function createInitialState(): MockDatabaseState {
     },
     '6281122334455': {
       phone: '6281122334455',
+      member_id: 'KS-4455',
       name: 'Dimas Pratama',
       role: 'customer',
       referral_code: 'DIMA55',
@@ -292,21 +304,18 @@ function createInitialState(): MockDatabaseState {
   const transactions: TransactionRecord[] = [
     {
       tx_id: 'TX-20261124-002',
-      qr_token: 'QR-KOPI2026',
       amount_idr: 50000,
       items_summary: '1x Manual Brew V60, 1x Es Kopi Susu Gula Aren',
       stamps_earned: 3,
       points_earned: 50,
-      status: 'UNCLAIMED',
-      claimed_by_phone: null,
+      status: 'CLAIMED',
+      claimed_by_phone: DEMO_CUSTOMER_PHONE,
       referral_payout: null,
       created_at: now.toISOString(),
-      expires_at: addMinutesIso(now, QR_EXPIRY_MINUTES),
-      claimed_at: null,
+      claimed_at: now.toISOString(),
     },
     {
       tx_id: 'TX-20261124-001',
-      qr_token: 'QR-98A7B6C5',
       amount_idr: 65000,
       items_summary: '2x Kopi Susu Gula Aren, 1x Butter Croissant',
       stamps_earned: 2,
@@ -320,12 +329,10 @@ function createInitialState(): MockDatabaseState {
         tier2_bonus: 5,
       },
       created_at: '2026-11-23T09:15:00Z',
-      expires_at: '2026-11-23T09:30:00Z',
       claimed_at: '2026-11-23T09:16:12Z',
     },
     {
       tx_id: 'TX-20261122-014',
-      qr_token: 'QR-54D2E1F8',
       amount_idr: 49000,
       items_summary: '1x Manual Brew V60, 1x Butter Croissant',
       stamps_earned: 2,
@@ -339,12 +346,10 @@ function createInitialState(): MockDatabaseState {
         tier2_bonus: 5,
       },
       created_at: '2026-11-22T08:40:00Z',
-      expires_at: '2026-11-22T08:55:00Z',
       claimed_at: '2026-11-22T08:42:05Z',
     },
     {
       tx_id: 'TX-20261121-008',
-      qr_token: 'QR-31C8A4B2',
       amount_idr: 32000,
       items_summary: '1x Oat Milk Latte Signature',
       stamps_earned: 2,
@@ -358,7 +363,6 @@ function createInitialState(): MockDatabaseState {
         tier2_bonus: 5,
       },
       created_at: '2026-11-21T10:12:00Z',
-      expires_at: '2026-11-21T10:27:00Z',
       claimed_at: '2026-11-21T10:14:40Z',
     },
   ];
@@ -489,6 +493,44 @@ export async function getAllCustomers(): Promise<UserProfile[]> {
   );
 }
 
+/**
+ * Admin/Kasir lookup: cari member berdasarkan ID Member, nomor WhatsApp, atau nama.
+ * Hasil dibatasi 8 akun untuk menjaga biaya baca.
+ */
+export async function searchCustomers(query: string): Promise<UserProfile[]> {
+  await delay(80);
+  const state = loadState();
+  const raw = query.trim().toLowerCase();
+  const digits = raw.replace(/\D/g, '');
+  const normalizedDigits = normalizeWhatsAppPhone(digits);
+  const customers = Object.values(state.users).filter(
+    (u) => u.role === 'customer',
+  );
+
+  if (!raw) {
+    return clone(
+      customers
+        .sort((a, b) => b.lifetime_points - a.lifetime_points)
+        .slice(0, 8),
+    );
+  }
+
+  const matched = customers.filter((u) => {
+    const matchId = u.member_id.toLowerCase().includes(raw);
+    const matchName = u.name.toLowerCase().includes(raw);
+    const matchPhone =
+      digits.length > 0 &&
+      (u.phone.includes(digits) || u.phone.includes(normalizedDigits));
+    return matchId || matchName || matchPhone;
+  });
+
+  return clone(
+    matched
+      .sort((a, b) => b.lifetime_points - a.lifetime_points)
+      .slice(0, 8),
+  );
+}
+
 /** Admin view helper: get all currently active vouchers across customers */
 export async function getAllActiveVouchers(): Promise<
   Array<VoucherRecord & {owner_name: string}>
@@ -616,6 +658,7 @@ export async function loginWithWhatsApp(
 
   const newUser: UserProfile = {
     phone: normalizedPhone,
+    member_id: buildUniqueMemberId(normalizedPhone, state.users),
     name: displayName,
     role: 'customer',
     referral_code: buildReferralCode(displayName, normalizedPhone),
@@ -670,23 +713,12 @@ export async function getUserTransactions(
   );
 }
 
-/** Fetch recent POS transactions for Kasir Simulator (capped at 10) */
+/** Fetch recent POS transactions for Kasir (capped at 10) */
 export async function getPosTransactions(
   limit = 10,
 ): Promise<TransactionRecord[]> {
   await delay(100);
   const state = loadState();
-  const nowMs = Date.now();
-  let mutated = false;
-
-  for (const tx of state.transactions) {
-    if (tx.status === 'UNCLAIMED' && new Date(tx.expires_at).getTime() < nowMs) {
-      tx.status = 'EXPIRED';
-      mutated = true;
-    }
-  }
-  if (mutated) persistState(state);
-
   const safeLimit = Math.min(Math.max(1, limit), MAX_TRANSACTION_HISTORY_LIMIT);
   return clone(
     [...state.transactions]
@@ -744,17 +776,28 @@ export async function getGroupOrders(
 }
 
 /**
- * Create a new dynamic POS transaction with 15-minute expiry single-use QR token.
+ * Kasir menyimpan transaksi untuk member terpilih (ID/no WA sudah dipilih di UI).
+ * Langsung menghitung & mengkredit stamp, poin, streak harian, expiry 90 hari,
+ * dan bonus referral 2-tier dalam satu operasi (produksi: Cloud Function transaksi).
  */
-export async function createPosTransaction(
-  input: CreatePosTransactionInput,
-): Promise<TransactionRecord> {
-  await delay(200);
+export async function processPosTransaction(
+  input: ProcessPosTransactionInput,
+): Promise<ProcessPosTransactionResult> {
+  await delay(220);
   const state = loadState();
+  const normalizedPhone = normalizeWhatsAppPhone(input.phone);
+  const user = state.users[normalizedPhone];
+
+  if (!user) {
+    throw new Error('Member tidak ditemukan. Cari ulang ID Member atau nomor WhatsApp.');
+  }
+  if (user.role !== 'customer') {
+    throw new Error('Akun admin/kasir tidak bisa mengumpulkan stamp atau poin.');
+  }
 
   const validItems = input.items.filter((item) => item.quantity > 0);
   if (validItems.length === 0) {
-    throw new Error('Pilih minimal 1 item menu untuk membuat transaksi.');
+    throw new Error('Pilih minimal 1 menu untuk menyimpan transaksi.');
   }
 
   let amountIdr = 0;
@@ -778,81 +821,10 @@ export async function createPosTransaction(
   const pointsEarned = Math.floor(amountIdr / 1000);
 
   const now = new Date();
-  const dateCompact = toIsoDateOnly(now).replace(/-/g, '');
-  const seq = String(state.transactions.length + 1).padStart(3, '0');
-
-  const tx: TransactionRecord = {
-    tx_id: `TX-${dateCompact}-${seq}`,
-    qr_token: `QR-${randomAlphaNum(8)}`,
-    amount_idr: amountIdr,
-    items_summary: summaryParts.join(', '),
-    stamps_earned: stampsEarned,
-    points_earned: pointsEarned,
-    status: 'UNCLAIMED',
-    claimed_by_phone: null,
-    referral_payout: null,
-    created_at: now.toISOString(),
-    expires_at: addMinutesIso(now, QR_EXPIRY_MINUTES),
-    claimed_at: null,
-  };
-
-  state.transactions.unshift(tx);
-  persistState(state);
-
-  return clone(tx);
-}
-
-/**
- * Claim a single-use POS QR transaction token.
- * Atomically updates user stamps, points, 3-day habit streak bonus (+20 pts),
- * 90-day points expiry, and 2-tier referral bonus (+25 Tier 1 / +5 Tier 2).
- */
-export async function claimTransactionQR(
-  input: ClaimTransactionQRInput,
-): Promise<ClaimTransactionQRResult> {
-  await delay(220);
-  const state = loadState();
-  const normalizedPhone = normalizeWhatsAppPhone(input.phone);
-  const token = input.qr_token.trim().toUpperCase();
-
-  if (!token) {
-    throw new Error('Masukkan atau pindai token QR transaksi terlebih dahulu.');
-  }
-
-  const user = state.users[normalizedPhone];
-  if (!user) {
-    throw new Error('Silakan login dengan nomor WhatsApp terlebih dahulu.');
-  }
-
-  const tx = state.transactions.find(
-    (item) => item.qr_token.toUpperCase() === token,
-  );
-  if (!tx) {
-    throw new Error(`Token QR "${token}" tidak valid atau tidak ditemukan.`);
-  }
-
-  if (tx.status === 'CLAIMED') {
-    throw new Error(
-      'QR Transaksi ini sudah pernah diklaim (hanya berlaku sekali pakai).',
-    );
-  }
-
-  const now = new Date();
-  if (
-    tx.status === 'EXPIRED' ||
-    new Date(tx.expires_at).getTime() < now.getTime()
-  ) {
-    tx.status = 'EXPIRED';
-    persistState(state);
-    throw new Error(
-      'QR Transaksi sudah kedaluwarsa (melewati batas 15 menit sejak diterbitkan).',
-    );
-  }
+  const todayStr = toIsoDateOnly(now);
 
   // 1. Habit Streak Calculation (PRD §3B: 3 hari berturut-turut -> +20 poin)
-  const todayStr = toIsoDateOnly(now);
   let streakBonusPoints = 0;
-
   if (!user.last_visit_date) {
     user.streak_days = 1;
   } else {
@@ -871,15 +843,15 @@ export async function claimTransactionQR(
   user.last_visit_date = todayStr;
 
   // 2. Credit stamps & points + refresh 90-day expiry
-  const totalAddedPoints = tx.points_earned + streakBonusPoints;
-  user.stamps_count += tx.stamps_earned;
+  const totalAddedPoints = pointsEarned + streakBonusPoints;
+  user.stamps_count += stampsEarned;
   user.points_balance += totalAddedPoints;
   user.lifetime_points += totalAddedPoints;
   user.points_expires_at = addDaysIso(now, POINTS_EXPIRY_DAYS);
 
-  // 3. 2-Tier Referral Payout (Rule 2: max 2 tiers, anti self-referral)
+  // 3. 2-Tier Referral Payout (max 2 tiers, anti self-referral)
   let referralPayout: ReferralPayout | null = null;
-  const qualifiesForReferral = tx.amount_idr >= state.catalog.stamp_rule_idr;
+  const qualifiesForReferral = amountIdr >= state.catalog.stamp_rule_idr;
 
   if (
     qualifiesForReferral &&
@@ -923,12 +895,23 @@ export async function claimTransactionQR(
     }
   }
 
-  // 4. Finalize transaction as CLAIMED (single-use)
-  tx.status = 'CLAIMED';
-  tx.claimed_by_phone = user.phone;
-  tx.claimed_at = now.toISOString();
-  tx.referral_payout = referralPayout;
+  // 4. Simpan transaksi langsung sebagai CLAIMED (poin sudah masuk)
+  const dateCompact = toIsoDateOnly(now).replace(/-/g, '');
+  const seq = String(state.transactions.length + 1).padStart(3, '0');
+  const tx: TransactionRecord = {
+    tx_id: `TX-${dateCompact}-${seq}`,
+    amount_idr: amountIdr,
+    items_summary: summaryParts.join(', '),
+    stamps_earned: stampsEarned,
+    points_earned: pointsEarned,
+    status: 'CLAIMED',
+    claimed_by_phone: user.phone,
+    referral_payout: referralPayout,
+    created_at: now.toISOString(),
+    claimed_at: now.toISOString(),
+  };
 
+  state.transactions.unshift(tx);
   persistState(state);
 
   return {

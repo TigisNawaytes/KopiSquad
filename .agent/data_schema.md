@@ -8,6 +8,7 @@ Document ID menggunakan format nomor WhatsApp terstandarisasi (contoh: `"6281234
 ```json
 {
   "phone": "6281234567890",
+  "member_id": "KS-7890",
   "name": "Pelanggan",
   "role": "customer",
   "referral_code": "PELA90",
@@ -34,7 +35,6 @@ Menyimpan riwayat transaksi kasir, status klaim QR dinamis, dan distribusi poin.
 ```json
 {
   "tx_id": "TX-20261124-001",
-  "qr_token": "QR-98A7B6C5",
   "amount_idr": 65000,
   "items_summary": "2x Kopi Susu Gula Aren, 1x Butter Croissant",
   "stamps_earned": 2,
@@ -48,11 +48,10 @@ Menyimpan riwayat transaksi kasir, status klaim QR dinamis, dan distribusi poin.
     "tier2_bonus": 5
   },
   "created_at": "2026-11-24T09:15:00Z",
-  "expires_at": "2026-11-24T09:30:00Z",
-  "claimed_at": "2026-11-24T09:16:12Z"
+  "claimed_at": "2026-11-24T09:15:00Z"
 }
 ```
-*Nilai valid `status`: `"UNCLAIMED"` | `"CLAIMED"` | `"EXPIRED"`.*
+*Transaksi langsung berstatus `"CLAIMED"` saat kasir menyimpan (poin/stamp langsung masuk, tanpa QR transaksi).*
 
 ## 3. Koleksi `vouchers/{voucher_id}`
 Menyimpan kupon/hadiah yang sudah ditukar pelanggan menggunakan stamp atau poin, siap dipindai kasir.
@@ -92,3 +91,7 @@ Menyimpan daftar menu (untuk Group Order & Kasir Simulator) serta katalog penuka
   ]
 }
 ```
+
+## 5. Kontrak Pencarian & Transaksi Kasir
+- `searchCustomers(query)` — cari member berdasarkan `member_id`, nomor WhatsApp, atau nama. Maksimal 8 hasil, hanya untuk role admin/kasir.
+- `processPosTransaction({ phone, items })` — atomik: validasi member, hitung stamp/poin, update streak harian (+20 tiap kelipatan 3 hari), reset expiry poin 90 hari, payout referral 2-tier, lalu simpan transaksi `CLAIMED`. Mengembalikan `{ transaction, user, streak_bonus_points, referral_payout }`.

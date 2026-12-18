@@ -26,7 +26,9 @@ Kedai kopi membutuhkan sistem retensi pelanggan yang mampu meningkatkan frekuens
 ### D. Group Order (Patungan Ngopi)
 - Pelanggan dapat membuat tautan pesanan bersama (*Group Order*) dan membagikannya ke grup WhatsApp kantor/tongkrongan.
 - Teman-teman memilih menu masing-masing lewat tautan tersebut. Pembuat tautan mendapatkan akumulasi poin dan stamp dari total nilai transaksi grup.
+- Pembayaran dilakukan langsung di kasir (tunai / QRIS statis toko) — aplikasi tidak memproses pembayaran online (tanpa payment gateway, tanpa self-checkout).
 
 ### E. Validasi Kasir & Anti-Fraud
-- Setiap transaksi kasir menghasilkan **QR Code Dinamis sekali pakai** yang kedaluwarsa dalam 15 menit.
-- Penukaran hadiah menghasilkan **QR Voucher** yang divalidasi oleh kasir sebelum barang diserahkan.
+- Kasir mencari member berdasarkan **ID Member, nomor WhatsApp, atau nama**, mengonfirmasi identitas (nama + ID), lalu menyimpan transaksi. Stamp, poin, streak, dan bonus referral **langsung masuk** ke akun member dalam satu operasi atomik.
+- Aksi kasir hanya dapat dilakukan oleh akun dengan role **admin/kasir**.
+- Penukaran hadiah menghasilkan **kode/QR Voucher** sekali pakai yang divalidasi kasir sebelum barang diserahkan (berlaku 30 hari).

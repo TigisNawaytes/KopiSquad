@@ -1,37 +1,36 @@
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 import {
   CheckCircle2,
-  Clock,
   Flame,
+  IdCard,
   Minus,
   Plus,
-  QrCode,
-  ScanLine,
+  Receipt,
+  Search,
   ShieldCheck,
   Store,
   TicketCheck,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import {
-  claimTransactionQR,
-  createPosTransaction,
-  DEMO_CUSTOMER_PHONE,
+  processPosTransaction,
   redeemVoucherAtPos,
 } from '../services/mockApi';
 import type {
   CatalogConfig,
-  ClaimTransactionQRResult,
+  ProcessPosTransactionResult,
   RedeemVoucherAtPosResult,
   TransactionRecord,
   UserProfile,
   VoucherRecord,
 } from '../types/database';
-import {QrCodeMatrix} from './QrCodeMatrix';
 
 interface KasirTabProps {
   mode: 'pos' | 'voucher';
   adminUser: UserProfile;
   catalog: CatalogConfig | null;
+  customers: UserProfile[];
   posTransactions: TransactionRecord[];
   activeCustomerVouchers: Array<VoucherRecord & {owner_name: string}>;
   onDataRefresh: () => Promise<void>;
@@ -46,33 +45,41 @@ function formatRupiah(amount: number): string {
   }).format(amount);
 }
 
-function formatCountdown(expiresAt: string, nowMs: number): string {
-  const diffSec = Math.max(
-    0,
-    Math.floor((new Date(expiresAt).getTime() - nowMs) / 1000),
-  );
-  const mins = Math.floor(diffSec / 60);
-  const secs = diffSec % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+function formatDateTimeShort(iso: string): string {
+  const date = new Date(iso);
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function normalizeSearchDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('8')) return `62${digits}`;
+  return digits;
 }
 
 export function KasirTab({
   mode,
   adminUser,
   catalog,
+  customers,
   posTransactions,
   activeCustomerVouchers,
   onDataRefresh,
   onToast,
 }: KasirTabProps) {
-  // POS cart & QR state
+  // Member lookup + POS state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPhone, setSelectedPhone] = useState<string | null>(null);
   const [cart, setCart] = useState<Record<string, number>>({});
-  const [activeTxId, setActiveTxId] = useState<string | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [isSimulatingScan, setIsSimulatingScan] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [posError, setPosError] = useState<string | null>(null);
-  const [lastClaimResult, setLastClaimResult] =
-    useState<ClaimTransactionQRResult | null>(null);
+  const [lastResult, setLastResult] =
+    useState<ProcessPosTransactionResult | null>(null);
 
   // Voucher validator state
   const [voucherCodeInput, setVoucherCodeInput] = useState('');
@@ -81,21 +88,24 @@ export function KasirTab({
   const [voucherSuccess, setVoucherSuccess] =
     useState<RedeemVoucherAtPosResult | null>(null);
 
-  // Live 1s countdown ticker
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
   const menuItems = catalog?.menu_items ?? [];
   const stampRule = catalog?.stamp_rule_idr ?? 25000;
+  const selectedCustomer = selectedPhone
+    ? (customers.find((c) => c.phone === selectedPhone) ?? null)
+    : null;
 
-  const displayedTx =
-    posTransactions.find((tx) => tx.tx_id === activeTxId) ??
-    posTransactions.find((tx) => tx.status === 'UNCLAIMED') ??
-    posTransactions[0] ??
-    null;
+  const query = searchQuery.trim().toLowerCase();
+  const queryDigits = normalizeSearchDigits(query);
+  const filteredCustomers = (
+    query
+      ? customers.filter(
+          (c) =>
+            c.member_id.toLowerCase().includes(query) ||
+            c.name.toLowerCase().includes(query) ||
+            (queryDigits.length > 0 && c.phone.includes(queryDigits)),
+        )
+      : customers
+  ).slice(0, 6);
 
   const updateCart = (menuId: string, delta: number) => {
     setCart((prev) => {
@@ -127,53 +137,46 @@ export function KasirTab({
     Math.floor(cartSummary.totalAmount / stampRule) + cartSummary.bonusStamps;
   const previewPoints = Math.floor(cartSummary.totalAmount / 1000);
 
-  const handleCreateTransaction = async () => {
+  const handleSelectCustomer = (phone: string) => {
+    setSelectedPhone(phone);
     setPosError(null);
-    setLastClaimResult(null);
+    setLastResult(null);
+  };
+
+  const handleProcessTransaction = async () => {
+    setPosError(null);
+    if (!selectedCustomer) {
+      setPosError('Cari dan pilih member terlebih dahulu.');
+      return;
+    }
     const items = Object.entries(cart)
       .filter(([, qty]) => qty > 0)
       .map(([menu_id, quantity]) => ({menu_id, quantity}));
 
     if (items.length === 0) {
-      setPosError('Pilih minimal 1 menu untuk membuat QR transaksi.');
+      setPosError('Pilih minimal 1 menu untuk menyimpan transaksi.');
       return;
     }
 
-    setIsGenerating(true);
+    setIsProcessing(true);
+    setLastResult(null);
     try {
-      const createdTx = await createPosTransaction({items});
-      setCart({});
-      setActiveTxId(createdTx.tx_id);
-      await onDataRefresh();
-      onToast(`QR Transaksi ${createdTx.qr_token} diterbitkan (15 menit).`);
-    } catch (err) {
-      setPosError(
-        err instanceof Error ? err.message : 'Gagal membuat QR transaksi.',
-      );
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  const handleSimulateCustomerScan = async (tx: TransactionRecord) => {
-    setPosError(null);
-    setIsSimulatingScan(true);
-    try {
-      const result = await claimTransactionQR({
-        qr_token: tx.qr_token,
-        phone: DEMO_CUSTOMER_PHONE,
+      const result = await processPosTransaction({
+        phone: selectedCustomer.phone,
+        items,
       });
-      setLastClaimResult(result);
+      setCart({});
+      setLastResult(result);
       await onDataRefresh();
       onToast(
-        `Simulasi scan sukses! Akun Pelanggan dapat +${result.transaction.stamps_earned} stamp & +${result.transaction.points_earned} poin.`,
+        `Transaksi ${result.user.name} tersimpan: +${result.transaction.stamps_earned} stamp & +${result.transaction.points_earned} poin.`,
       );
     } catch (err) {
       setPosError(
-        err instanceof Error ? err.message : 'Simulasi scan QR gagal.',
+        err instanceof Error ? err.message : 'Gagal menyimpan transaksi.',
       );
     } finally {
-      setIsSimulatingScan(false);
+      setIsProcessing(false);
     }
   };
 
@@ -197,14 +200,8 @@ export function KasirTab({
     }
   };
 
-  const isDisplayedTxExpired =
-    displayedTx !== null &&
-    (displayedTx.status === 'EXPIRED' ||
-      (displayedTx.status === 'UNCLAIMED' &&
-        new Date(displayedTx.expires_at).getTime() <= nowMs));
-
   return (
-    <section aria-label="Kasir Simulator POV Admin" className="space-y-4">
+    <section aria-label="Kasir POV Admin" className="space-y-4">
       {/* Explicit Admin Role Header */}
       <div className="rounded-2xl bg-[#2C1810] p-4 text-[#FAF7F2] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -222,7 +219,7 @@ export function KasirTab({
             </p>
             <h1 className="text-sm font-bold tracking-tight truncate">
               {mode === 'pos'
-                ? 'Kasir POS & QR Dinamis'
+                ? 'Kasir POS · Update Poin Member'
                 : 'Validasi Voucher Pelanggan'}
             </h1>
           </div>
@@ -231,139 +228,131 @@ export function KasirTab({
 
       {mode === 'pos' ? (
         <div className="space-y-4">
-          {/* Active Dynamic QR Display Card */}
-          {displayedTx && (
-            <div className="rounded-2xl border border-stone-200 bg-white p-4 space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-stone-500">
-                    QR Transaksi Dinamis · {displayedTx.tx_id}
-                  </p>
-                  <p className="mt-0.5 text-xs font-bold text-stone-900">
-                    {displayedTx.items_summary}
-                  </p>
-                </div>
-                <span
-                  className={`text-[11px] font-bold whitespace-nowrap shrink-0 ${
-                    displayedTx.status === 'CLAIMED'
-                      ? 'text-[#15803D]'
-                      : isDisplayedTxExpired
-                        ? 'text-red-600'
-                        : 'text-[#D97706]'
-                  }`}
-                >
-                  {displayedTx.status === 'CLAIMED'
-                    ? 'Sudah Diklaim'
-                    : isDisplayedTxExpired
-                      ? 'Kedaluwarsa'
-                      : 'Siap Dipindai'}
-                </span>
-              </div>
+          {/* Member Lookup Card */}
+          <div className="rounded-2xl border border-stone-200 bg-white p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-stone-900">
+                <IdCard className="h-4 w-4 text-[#D97706]" aria-hidden="true" />
+                <span>Cari Member</span>
+              </h2>
+              <span className="text-[11px] text-stone-500">
+                ID Member / No. WA / Nama
+              </span>
+            </div>
 
-              {/* White Padded QR Display per .agent/design.md */}
-              <div className="flex flex-col items-center rounded-2xl bg-[#FAF7F2] py-5 px-4 border border-stone-200 space-y-3">
-                <QrCodeMatrix
-                  value={displayedTx.qr_token}
-                  size={172}
-                  label={`QR Transaksi ${displayedTx.qr_token}`}
-                />
-                <div className="text-center space-y-1">
-                  <p className="font-mono text-lg font-bold tracking-wider text-stone-900">
-                    {displayedTx.qr_token}
-                  </p>
-                  <p className="text-xs text-stone-600 tabular-nums">
-                    {formatRupiah(displayedTx.amount_idr)} · +
-                    {displayedTx.stamps_earned} Stamp · +
-                    {displayedTx.points_earned} Poin
-                  </p>
-                  {displayedTx.status === 'UNCLAIMED' &&
-                    !isDisplayedTxExpired && (
-                      <p className="inline-flex items-center gap-1 text-xs font-bold text-[#D97706] tabular-nums">
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          Berlaku {formatCountdown(displayedTx.expires_at, nowMs)}
-                        </span>
-                      </p>
-                    )}
+            {selectedCustomer ? (
+              <div className="rounded-2xl border border-amber-300 bg-[#FAF7F2] p-3.5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-stone-900 truncate">
+                      {selectedCustomer.name}
+                    </p>
+                    <p className="font-mono text-base font-bold tracking-wider text-[#D97706]">
+                      {selectedCustomer.member_id}
+                    </p>
+                    <p className="text-[11px] text-stone-500 tabular-nums">
+                      {selectedCustomer.phone}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPhone(null);
+                      setSearchQuery('');
+                    }}
+                    className="min-h-[36px] rounded-xl border border-stone-300 bg-white px-3 text-[11px] font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer shrink-0"
+                  >
+                    Ganti
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+                  <div className="rounded-xl bg-white border border-stone-200 py-2">
+                    <p className="text-[10px] font-semibold text-stone-500">
+                      Stamp
+                    </p>
+                    <p className="text-sm font-bold text-[#D97706]">
+                      {selectedCustomer.stamps_count}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white border border-stone-200 py-2">
+                    <p className="text-[10px] font-semibold text-stone-500">
+                      Poin
+                    </p>
+                    <p className="text-sm font-bold text-[#15803D]">
+                      {selectedCustomer.points_balance.toLocaleString('id-ID')}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white border border-stone-200 py-2">
+                    <p className="text-[10px] font-semibold text-stone-500">
+                      Streak
+                    </p>
+                    <p className="text-sm font-bold text-stone-900">
+                      {selectedCustomer.streak_days} hari
+                    </p>
+                  </div>
                 </div>
               </div>
-
-              {/* Simulate Customer Scan Button */}
-              {displayedTx.status === 'UNCLAIMED' && !isDisplayedTxExpired ? (
-                <button
-                  type="button"
-                  disabled={isSimulatingScan}
-                  onClick={() => handleSimulateCustomerScan(displayedTx)}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#D97706] px-4 text-sm font-bold text-white hover:bg-amber-700 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
-                >
-                  <ScanLine className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {isSimulatingScan
-                      ? 'Memproses Klaim...'
-                      : 'Simulasikan Pelanggan Scan QR Ini'}
-                  </span>
-                </button>
-              ) : (
-                <div className="rounded-xl bg-green-50 border border-green-200 px-3.5 py-2.5 text-xs text-stone-700 flex items-center gap-2">
-                  <CheckCircle2
-                    className="h-4 w-4 shrink-0 text-[#15803D]"
+            ) : (
+              <>
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
                     aria-hidden="true"
                   />
-                  <span>
-                    {displayedTx.status === 'CLAIMED'
-                      ? `QR sekali pakai ini telah diklaim oleh akun Pelanggan (${displayedTx.claimed_by_phone}).`
-                      : 'QR sudah melewati batas 15 menit. Buat transaksi baru di bawah.'}
-                  </span>
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder="Contoh: KS-7890 atau 0812..."
+                    aria-label="Cari member"
+                    className="w-full min-h-[46px] rounded-xl border border-stone-300 bg-white pl-9 pr-3.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-[#D97706] focus:outline-none focus:ring-2 focus:ring-[#D97706]/20"
+                  />
                 </div>
-              )}
 
-              {/* Live Feedback after Simulation */}
-              {lastClaimResult &&
-                lastClaimResult.transaction.tx_id === displayedTx.tx_id && (
-                  <div className="rounded-xl bg-[#FAF7F2] border border-stone-200 p-3 space-y-1.5 text-xs">
-                    <p className="font-bold text-[#15803D]">
-                      Ledger Pelanggan Terupdate:
-                    </p>
-                    <p className="text-stone-700 tabular-nums">
-                      • {lastClaimResult.user.name} (Pelanggan):{' '}
-                      <strong>{lastClaimResult.user.stamps_count} Stamp</strong>{' '}
-                      &amp;{' '}
-                      <strong>
-                        {lastClaimResult.user.points_balance.toLocaleString('id-ID')}{' '}
-                        Poin
-                      </strong>
-                    </p>
-                    {lastClaimResult.streak_bonus_points > 0 && (
-                      <p className="inline-flex items-center gap-1 text-[#D97706] font-semibold tabular-nums">
-                        <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          Bonus Streak {lastClaimResult.user.streak_days} hari: +
-                          {lastClaimResult.streak_bonus_points} Poin
-                        </span>
-                      </p>
-                    )}
-                    {lastClaimResult.referral_payout && (
-                      <p className="inline-flex items-center gap-1 text-[#15803D] font-semibold tabular-nums">
-                        <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          Payout Referral: Tier 1 +
-                          {lastClaimResult.referral_payout.tier1_bonus} pts
-                          {lastClaimResult.referral_payout.tier2_bonus > 0
-                            ? ` · Tier 2 +${lastClaimResult.referral_payout.tier2_bonus} pts`
-                            : ''}
-                        </span>
-                      </p>
-                    )}
-                  </div>
+                {filteredCustomers.length === 0 ? (
+                  <p className="text-xs text-stone-500">
+                    Member tidak ditemukan. Pastikan pelanggan sudah login di
+                    aplikasi.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-stone-100">
+                    {filteredCustomers.map((cust) => (
+                      <li key={cust.phone}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectCustomer(cust.phone)}
+                          className="w-full min-h-[52px] py-2 flex items-center justify-between gap-3 text-left hover:bg-stone-50 rounded-xl px-1 cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-stone-900 truncate">
+                              {cust.name}{' '}
+                              <span className="font-mono text-[#D97706]">
+                                · {cust.member_id}
+                              </span>
+                            </p>
+                            <p className="text-[11px] text-stone-500 tabular-nums">
+                              {cust.stamps_count} stamp ·{' '}
+                              {cust.points_balance.toLocaleString('id-ID')} poin
+                            </p>
+                          </div>
+                          <UserCheck
+                            className="h-4 w-4 shrink-0 text-stone-400"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-            </div>
-          )}
+              </>
+            )}
+          </div>
 
           {/* Mini POS Menu Builder */}
           <div className="rounded-2xl border border-stone-200 bg-white p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-stone-900">
-                Input Pesanan Baru (Mini POS)
+                Input Pesanan
               </h2>
               <span className="text-[11px] text-stone-500 tabular-nums">
                 1 Stamp / {formatRupiah(stampRule)}
@@ -452,60 +441,105 @@ export function KasirTab({
 
             <button
               type="button"
-              disabled={isGenerating || cartSummary.totalItems === 0}
-              onClick={handleCreateTransaction}
-              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#2C1810] px-4 text-sm font-bold text-white hover:bg-[#3d2318] active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
+              disabled={
+                isProcessing ||
+                !selectedCustomer ||
+                cartSummary.totalItems === 0
+              }
+              onClick={handleProcessTransaction}
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#15803D] px-4 text-sm font-bold text-white hover:bg-green-800 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
             >
-              <QrCode className="h-4 w-4" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>
-                {isGenerating ? 'Menerbitkan QR...' : 'Generate QR Transaksi'}
+                {isProcessing
+                  ? 'Menyimpan Transaksi...'
+                  : selectedCustomer
+                    ? `Simpan & Update Poin ${selectedCustomer.name}`
+                    : 'Pilih Member Terlebih Dahulu'}
               </span>
             </button>
           </div>
 
-          {/* Recent POS Transactions Selector */}
+          {/* Last Transaction Result */}
+          {lastResult && (
+            <div className="rounded-2xl border border-green-200 bg-green-50 p-4 space-y-2 text-xs">
+              <p className="inline-flex items-center gap-1.5 font-bold text-[#15803D]">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>Transaksi Tersimpan · Poin Langsung Masuk</span>
+              </p>
+              <p className="text-stone-700 tabular-nums">
+                <strong>{lastResult.user.name}</strong> ({lastResult.user.member_id}):
+                +{lastResult.transaction.stamps_earned} stamp &amp; +
+                {lastResult.transaction.points_earned} poin
+              </p>
+              <p className="text-stone-700 tabular-nums">
+                Saldo terbaru:{' '}
+                <strong>{lastResult.user.stamps_count} Stamp</strong> ·{' '}
+                <strong>
+                  {lastResult.user.points_balance.toLocaleString('id-ID')} Poin
+                </strong>
+              </p>
+              {lastResult.streak_bonus_points > 0 && (
+                <p className="inline-flex items-center gap-1 font-semibold text-[#D97706] tabular-nums">
+                  <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    Bonus Streak {lastResult.user.streak_days} hari: +
+                    {lastResult.streak_bonus_points} Poin
+                  </span>
+                </p>
+              )}
+              {lastResult.referral_payout && (
+                <p className="inline-flex items-center gap-1 font-semibold text-[#15803D] tabular-nums">
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    Payout Referral: Tier 1 +
+                    {lastResult.referral_payout.tier1_bonus} pts
+                    {lastResult.referral_payout.tier2_bonus > 0
+                      ? ` · Tier 2 +${lastResult.referral_payout.tier2_bonus} pts`
+                      : ''}
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Recent POS Transactions */}
           {posTransactions.length > 0 && (
             <div className="rounded-2xl border border-stone-200 bg-white p-4 space-y-2.5">
-              <h3 className="text-xs font-bold text-stone-700">
-                Riwayat QR Kasir Terbaru
+              <h3 className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-700">
+                <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Riwayat Transaksi Kasir Terbaru</span>
               </h3>
               <ul className="divide-y divide-stone-100">
                 {posTransactions.slice(0, 5).map((tx) => {
-                  const selected = displayedTx?.tx_id === tx.tx_id;
+                  const owner = tx.claimed_by_phone
+                    ? customers.find((c) => c.phone === tx.claimed_by_phone)
+                    : null;
                   return (
-                    <li key={tx.tx_id} className="py-2 first:pt-0 last:pb-0">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTxId(tx.tx_id)}
-                        className={`w-full min-h-[44px] rounded-xl px-2.5 py-2 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                          selected ? 'bg-[#FAF7F2]' : 'hover:bg-stone-50'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="font-mono text-xs font-bold text-stone-900">
-                            {tx.qr_token}
-                          </p>
-                          <p className="text-[11px] text-stone-500 truncate">
-                            {tx.items_summary}
-                          </p>
-                        </div>
-                        <div className="text-right shrink-0 tabular-nums">
-                          <p className="text-xs font-semibold text-stone-900">
-                            {formatRupiah(tx.amount_idr)}
-                          </p>
-                          <p
-                            className={`text-[10px] font-bold ${
-                              tx.status === 'CLAIMED'
-                                ? 'text-[#15803D]'
-                                : tx.status === 'EXPIRED'
-                                  ? 'text-red-600'
-                                  : 'text-[#D97706]'
-                            }`}
-                          >
-                            {tx.status}
-                          </p>
-                        </div>
-                      </button>
+                    <li
+                      key={tx.tx_id}
+                      className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-stone-900 truncate">
+                          {tx.items_summary}
+                        </p>
+                        <p className="text-[11px] text-stone-500 tabular-nums">
+                          {formatDateTimeShort(tx.claimed_at ?? tx.created_at)}{' '}
+                          ·{' '}
+                          {owner
+                            ? `${owner.name} (${owner.member_id})`
+                            : tx.claimed_by_phone ?? '-'}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0 tabular-nums">
+                        <p className="text-xs font-semibold text-stone-900">
+                          {formatRupiah(tx.amount_idr)}
+                        </p>
+                        <p className="text-[10px] font-bold text-[#15803D]">
+                          +{tx.points_earned} pts · +{tx.stamps_earned} stp
+                        </p>
+                      </div>
                     </li>
                   );
                 })}
@@ -522,7 +556,7 @@ export function KasirTab({
           >
             <div>
               <h2 className="text-sm font-bold text-stone-900">
-                Scan / Input Kode Voucher Pelanggan
+                Masukkan Kode Voucher Pelanggan
               </h2>
               <p className="mt-0.5 text-xs text-stone-500">
                 Validasi kode voucher dari layar Pelanggan sebelum menyerahkan
