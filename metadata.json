@@ -1,6 +1,6 @@
 {
   "name": "KopiSquad",
-  "description": "Boilerplate Progressive Web App KopiSquad berbasis React, Vite, Tailwind CSS, dan Lucide React.",
+  "description": "KopiSquad — aplikasi loyalty, referral 2-tier & group order untuk kedai kopi.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
