@@ -42,4 +42,4 @@ Deploy ke GitHub Pages berjalan otomatis via GitHub Actions (`.github/workflows/
 ## Dokumentasi
 - `docs/PRD.md` — product requirements & aturan bisnis
 - `docs/USER_FLOWS.md` — alur sistem
-- `.agent/` — aturan kerja agen, skema data (`data_schema.md`), desain (`design.md`), backlog (`tasks.md`), changelog (`changelog.md`)
+- `.agents/` — aturan kerja agen, skema data (`data_schema.md`), desain (`design.md`), backlog (`tasks.md`), changelog (`changelog.md`)

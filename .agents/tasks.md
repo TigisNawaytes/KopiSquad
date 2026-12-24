@@ -1,7 +1,7 @@
 # Project Backlog & Execution Tasks
 
 ## Fase 1: UI Prototype & Mock Engine (Google AI Studio)
-- [x] **T1.1 — TypeScript Types & Mock API:** Buat `src/types/database.ts` dan `src/services/mockApi.ts` yang mematuhi `.agent/data_schema.md` (termasuk logika transaksi kasir lookup member, perhitungan streak, 2-tier referral, dan group order).
+- [x] **T1.1 — TypeScript Types & Mock API:** Buat `src/types/database.ts` dan `src/services/mockApi.ts` yang mematuhi `.agents/data_schema.md` (termasuk logika transaksi kasir lookup member, perhitungan streak, 2-tier referral, dan group order).
 - [x] **T1.2 — App Shell & Auth Modal:** Buat layout mobile-first (`max-w-[430px]`), bottom navigation 4 tab, dan modal login cepat via Nomor WhatsApp.
 - [x] **T1.3 — Tab Home (Loyalty Card):** Tampilkan grid 10 stamp digital, saldo poin & tanggal kedaluwarsa, indikator streak harian, kartu ID Member besar untuk ditunjukkan ke kasir, dan 5 riwayat transaksi terakhir.
 - [x] **T1.4 — Tab Rewards & My Vouchers:** Tampilkan katalog penukaran hadiah (filter Minuman & Merchandise) serta daftar voucher aktif milik user lengkap dengan tampilan QR Code siap tukar.

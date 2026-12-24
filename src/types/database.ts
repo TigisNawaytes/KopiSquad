@@ -1,6 +1,6 @@
 /**
  * Single Source of Truth — KopiSquad Data Schema & API Contracts
- * Synchronized 100% with `.agent/data_schema.md`
+ * Synchronized 100% with `.agents/data_schema.md`
  */
 
 export type UserRole = 'customer' | 'admin';

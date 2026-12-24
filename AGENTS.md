@@ -9,15 +9,15 @@ Aplikasi Progressive Web App (PWA) berbasis mobile-first untuk retensi pelanggan
 - **Integrations:** WhatsApp Gateway API (OTP & Notifikasi), Midtrans/Xendit (QRIS Dinamis)
 
 ## Workflow Wajib Agen (Setiap Sesi)
-1. **Mulai Sesi (`Boot`):** Baca `.agent/boot.md`, periksa `.agent/tasks.md` untuk memilih 1 atomic task, dan tinjau `.agent/rules.md`.
+1. **Mulai Sesi (`Boot`):** Baca `.agents/boot.md`, periksa `.agents/tasks.md` untuk memilih 1 atomic task, dan tinjau `.agents/rules.md`.
 2. **Eksekusi Kode:**
-   - Semua struktur data WAJIB mengikuti kontrak di `.agent/data_schema.md`.
-   - Semua komponen UI WAJIB mengikuti panduan visual dan ergonomi di `.agent/design.md`.
-3. **Tutup Sesi (`Wrap Up`):** Jalankan checklist di `.agent/wrap_up.md` (verifikasi build, centang `tasks.md`, dan tulis ringkasan di `changelog.md`).
+   - Semua struktur data WAJIB mengikuti kontrak di `.agents/data_schema.md`.
+   - Semua komponen UI WAJIB mengikuti panduan visual dan ergonomi di `.agents/design.md`.
+3. **Tutup Sesi (`Wrap Up`):** Jalankan checklist di `.agents/wrap_up.md` (verifikasi build, centang `tasks.md`, dan tulis ringkasan di `changelog.md`).
 
 ## Peta Dokumentasi
 - **Spesifikasi Produk & Unit Economics:** `docs/PRD.md`
 - **Diagram Alur Sistem:** `docs/USER_FLOWS.md`
-- **Kontrak Skema Database:** `.agent/data_schema.md`
-- **Panduan UI/UX & Palet Warna:** `.agent/design.md`
-- **Aturan Keras & Biaya Server:** `.agent/rules.md`
+- **Kontrak Skema Database:** `.agents/data_schema.md`
+- **Panduan UI/UX & Palet Warna:** `.agents/design.md`
+- **Aturan Keras & Biaya Server:** `.agents/rules.md`

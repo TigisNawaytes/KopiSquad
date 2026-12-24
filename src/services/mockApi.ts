@@ -690,7 +690,7 @@ export async function loginWithWhatsApp(
 }
 
 /**
- * Fetch user transaction history — strictly capped at limit(10) per `.agent/rules.md`
+ * Fetch user transaction history — strictly capped at limit(10) per `.agents/rules.md`
  */
 export async function getUserTransactions(
   phone: string,
