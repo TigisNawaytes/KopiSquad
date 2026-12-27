@@ -1,7 +1,6 @@
 import type {
   CatalogConfig,
   CreateGroupOrderInput,
-  GroupOrderLineItem,
   GroupOrderRecord,
   LoginWithWhatsAppInput,
   LoginWithWhatsAppResult,
@@ -17,14 +16,23 @@ import type {
   UserRole,
   VoucherRecord,
 } from '../types/database';
+import {CATALOG} from '../domain/catalog';
+import {createGroupOrder as createGroupOrderDomain} from '../domain/group-order';
+import {formatWhatsAppDisplay, normalizeWhatsAppPhone} from '../domain/phones';
+import {calcPointsEarned, calcStampsEarned} from '../domain/stamps';
+import {calcStreakUpdate} from '../domain/streak';
+import {computeReferralPayout} from '../domain/referral';
+import {applyRewardRedemption, checkRewardEligibility} from '../domain/rewards';
+import {
+  applyVoucherExpiry,
+  redeemVoucher,
+  validateVoucherRedemption,
+  voucherExpiresAt,
+  VOUCHER_EXPIRY_DAYS,
+} from '../domain/vouchers';
 
 const STORAGE_KEY = 'kopisquad_mock_db_v3';
 const POINTS_EXPIRY_DAYS = 90;
-const VOUCHER_EXPIRY_DAYS = 30;
-const STREAK_BONUS_THRESHOLD = 3;
-const STREAK_BONUS_POINTS = 20;
-const TIER1_REFERRAL_BONUS = 25;
-const TIER2_REFERRAL_BONUS = 5;
 const MAX_TRANSACTION_HISTORY_LIMIT = 10;
 
 export const DEMO_CUSTOMER_PHONE = '6281234567890';
@@ -53,17 +61,6 @@ function toIsoDateOnly(date: Date): string {
 function addDaysIso(from: Date, days: number): string {
   const next = new Date(from.getTime() + days * 24 * 60 * 60 * 1000);
   return next.toISOString();
-}
-
-function addMinutesIso(from: Date, minutes: number): string {
-  const next = new Date(from.getTime() + minutes * 60 * 1000);
-  return next.toISOString();
-}
-
-function daysBetweenDateStrings(prevDateStr: string, nextDateStr: string): number {
-  const prev = new Date(`${prevDateStr}T00:00:00Z`).getTime();
-  const next = new Date(`${nextDateStr}T00:00:00Z`).getTime();
-  return Math.round((next - prev) / (24 * 60 * 60 * 1000));
 }
 
 function randomAlphaNum(length: number): string {
@@ -95,26 +92,8 @@ function buildUniqueMemberId(
   return `KS-${randomAlphaNum(4)}`;
 }
 
-export function normalizeWhatsAppPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (!digits) return '';
-  if (digits.startsWith('0')) {
-    return `62${digits.slice(1)}`;
-  }
-  if (digits.startsWith('8')) {
-    return `62${digits}`;
-  }
-  return digits;
-}
-
-export function formatWhatsAppDisplay(phone: string): string {
-  const normalized = normalizeWhatsAppPhone(phone);
-  if (!normalized.startsWith('62') || normalized.length < 10) {
-    return normalized;
-  }
-  const local = normalized.slice(2);
-  return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
-}
+/** Delegasi ke modul domain murni `src/domain/phones.ts`. Re-export dipertahankan agar pemanggil lama (komponen UI) tetap berfungsi. */
+export {formatWhatsAppDisplay, normalizeWhatsAppPhone};
 
 function createInitialState(): MockDatabaseState {
   const now = new Date();
@@ -123,96 +102,7 @@ function createInitialState(): MockDatabaseState {
     new Date(now.getTime() - 24 * 60 * 60 * 1000),
   );
 
-  const catalog: CatalogConfig = {
-    updated_at: '2026-11-24T08:00:00Z',
-    stamp_rule_idr: 25000,
-    menu_items: [
-      {
-        id: 'MN-01',
-        name: 'Es Kopi Susu Gula Aren',
-        price: 22000,
-        category: 'Coffee',
-        bonus_stamp: 0,
-      },
-      {
-        id: 'MN-02',
-        name: 'Manual Brew V60',
-        price: 28000,
-        category: 'Coffee',
-        bonus_stamp: 1,
-      },
-      {
-        id: 'MN-03',
-        name: 'Butter Croissant',
-        price: 21000,
-        category: 'Pastry',
-        bonus_stamp: 0,
-      },
-      {
-        id: 'MN-04',
-        name: 'Oat Milk Latte Signature',
-        price: 32000,
-        category: 'Coffee',
-        bonus_stamp: 1,
-      },
-      {
-        id: 'MN-05',
-        name: 'Iced Matcha Uji Latte',
-        price: 29000,
-        category: 'Non-Coffee',
-        bonus_stamp: 0,
-      },
-      {
-        id: 'MN-06',
-        name: 'Almond Pain au Chocolat',
-        price: 24000,
-        category: 'Pastry',
-        bonus_stamp: 0,
-      },
-    ],
-    rewards: [
-      {
-        id: 'RWD-01',
-        title: 'Free Extra Espresso Shot',
-        category: 'Beverage',
-        cost_type: 'POINTS',
-        cost_amount: 100,
-        stock: 999,
-      },
-      {
-        id: 'RWD-02',
-        title: '1x Es Kopi Susu Gula Aren',
-        category: 'Beverage',
-        cost_type: 'STAMPS',
-        cost_amount: 10,
-        stock: 999,
-      },
-      {
-        id: 'RWD-03',
-        title: 'KopiSquad Stainless Tumbler',
-        category: 'Merchandise',
-        cost_type: 'POINTS',
-        cost_amount: 1500,
-        stock: 15,
-      },
-      {
-        id: 'RWD-04',
-        title: '1x Manual Brew V60 Single Origin',
-        category: 'Beverage',
-        cost_type: 'STAMPS',
-        cost_amount: 10,
-        stock: 999,
-      },
-      {
-        id: 'RWD-05',
-        title: 'KopiSquad Canvas Tote Bag',
-        category: 'Merchandise',
-        cost_type: 'POINTS',
-        cost_amount: 850,
-        stock: 25,
-      },
-    ],
-  };
+  const catalog: CatalogConfig = clone(CATALOG);
 
   const users: Record<string, UserProfile> = {
     [DEMO_CUSTOMER_PHONE]: {
@@ -537,12 +427,13 @@ export async function getAllActiveVouchers(): Promise<
 > {
   await delay(80);
   const state = loadState();
-  const nowMs = Date.now();
+  const now = new Date();
   let mutated = false;
 
   for (const v of state.vouchers) {
-    if (v.status === 'ACTIVE' && new Date(v.expires_at).getTime() < nowMs) {
-      v.status = 'EXPIRED';
+    const updated = applyVoucherExpiry(v, now);
+    if (updated.status !== v.status) {
+      v.status = updated.status;
       mutated = true;
     }
   }
@@ -735,12 +626,13 @@ export async function getUserVouchers(phone: string): Promise<VoucherRecord[]> {
   await delay(100);
   const state = loadState();
   const normalizedPhone = normalizeWhatsAppPhone(phone);
-  const nowMs = Date.now();
+  const now = new Date();
   let mutated = false;
 
   for (const v of state.vouchers) {
-    if (v.status === 'ACTIVE' && new Date(v.expires_at).getTime() < nowMs) {
-      v.status = 'EXPIRED';
+    const updated = applyVoucherExpiry(v, now);
+    if (updated.status !== v.status) {
+      v.status = updated.status;
       mutated = true;
     }
   }
@@ -816,30 +708,26 @@ export async function processPosTransaction(
     summaryParts.push(`${entry.quantity}x ${menuItem.name}`);
   }
 
-  const baseStamps = Math.floor(amountIdr / state.catalog.stamp_rule_idr);
-  const stampsEarned = baseStamps + bonusStamps;
-  const pointsEarned = Math.floor(amountIdr / 1000);
+  const stampsEarned = calcStampsEarned(
+    amountIdr,
+    bonusStamps,
+    state.catalog.stamp_rule_idr,
+  );
+  const pointsEarned = calcPointsEarned(amountIdr);
 
   const now = new Date();
   const todayStr = toIsoDateOnly(now);
 
   // 1. Habit Streak Calculation (PRD §3B: 3 hari berturut-turut -> +20 poin)
-  let streakBonusPoints = 0;
-  if (!user.last_visit_date) {
-    user.streak_days = 1;
-  } else {
-    const dayDiff = daysBetweenDateStrings(user.last_visit_date, todayStr);
-    if (dayDiff === 1) {
-      user.streak_days += 1;
-      if (user.streak_days % STREAK_BONUS_THRESHOLD === 0) {
-        streakBonusPoints = STREAK_BONUS_POINTS;
-      }
-    } else if (dayDiff > 1) {
-      user.streak_days = 1;
-    } else if (dayDiff === 0 && user.streak_days === 0) {
-      user.streak_days = 1;
-    }
-  }
+  //    Didelegasikan ke modul domain murni `streak.ts` (perilaku hari-sama,
+  //    hari berturut, hari lompat, dan kunjungan pertama ditetapkan di sana).
+  const streakUpdate = calcStreakUpdate(
+    user.last_visit_date,
+    todayStr,
+    user.streak_days,
+  );
+  const streakBonusPoints = streakUpdate.streak_bonus_points;
+  user.streak_days = streakUpdate.streak_days;
   user.last_visit_date = todayStr;
 
   // 2. Credit stamps & points + refresh 90-day expiry
@@ -849,50 +737,34 @@ export async function processPosTransaction(
   user.lifetime_points += totalAddedPoints;
   user.points_expires_at = addDaysIso(now, POINTS_EXPIRY_DAYS);
 
-  // 3. 2-Tier Referral Payout (max 2 tiers, anti self-referral)
+  // 3. 2-Tier Referral Payout (max 2 tiers, anti self-referral) —
+  //    komputasi kelayakan & nilai didelegasikan ke domain murni (perilaku setara).
   let referralPayout: ReferralPayout | null = null;
-  const qualifiesForReferral = amountIdr >= state.catalog.stamp_rule_idr;
+  const payout = computeReferralPayout({
+    buyerPhone: user.phone,
+    referredByTier1: user.referred_by_tier1,
+    referredByTier2: user.referred_by_tier2,
+    amountIdr,
+    qualifyingThresholdIdr: state.catalog.stamp_rule_idr,
+    users: state.users,
+  });
 
-  if (
-    qualifiesForReferral &&
-    user.referred_by_tier1 &&
-    user.referred_by_tier1 !== user.phone
-  ) {
-    const tier1User = state.users[user.referred_by_tier1];
-    let tier1Bonus = 0;
-    let tier2Phone: string | null = null;
-    let tier2Bonus = 0;
-
+  if (payout) {
+    const tier1User = payout.tier1_phone ? state.users[payout.tier1_phone] : null;
     if (tier1User) {
-      tier1Bonus = TIER1_REFERRAL_BONUS;
-      tier1User.points_balance += tier1Bonus;
-      tier1User.lifetime_points += tier1Bonus;
-      tier1User.squad_stats.total_bonus_earned += tier1Bonus;
+      tier1User.points_balance += payout.tier1_bonus;
+      tier1User.lifetime_points += payout.tier1_bonus;
+      tier1User.squad_stats.total_bonus_earned += payout.tier1_bonus;
     }
 
-    if (
-      user.referred_by_tier2 &&
-      user.referred_by_tier2 !== user.phone &&
-      user.referred_by_tier2 !== user.referred_by_tier1
-    ) {
-      const tier2User = state.users[user.referred_by_tier2];
-      if (tier2User) {
-        tier2Phone = tier2User.phone;
-        tier2Bonus = TIER2_REFERRAL_BONUS;
-        tier2User.points_balance += tier2Bonus;
-        tier2User.lifetime_points += tier2Bonus;
-        tier2User.squad_stats.total_bonus_earned += tier2Bonus;
-      }
+    const tier2User = payout.tier2_phone ? state.users[payout.tier2_phone] : null;
+    if (tier2User) {
+      tier2User.points_balance += payout.tier2_bonus;
+      tier2User.lifetime_points += payout.tier2_bonus;
+      tier2User.squad_stats.total_bonus_earned += payout.tier2_bonus;
     }
 
-    if (tier1Bonus > 0 || tier2Bonus > 0) {
-      referralPayout = {
-        tier1_phone: tier1User ? tier1User.phone : null,
-        tier1_bonus: tier1Bonus,
-        tier2_phone: tier2Phone,
-        tier2_bonus: tier2Bonus,
-      };
-    }
+    referralPayout = payout;
   }
 
   // 4. Simpan transaksi langsung sebagai CLAIMED (poin sudah masuk)
@@ -937,46 +809,38 @@ export async function redeemReward(
     throw new Error('Silakan login dengan nomor WhatsApp terlebih dahulu.');
   }
 
-  const reward = state.catalog.rewards.find((r) => r.id === input.reward_id);
-  if (!reward) {
-    throw new Error('Hadiah tidak ditemukan di katalog.');
+  const reward =
+    state.catalog.rewards.find((r) => r.id === input.reward_id) ?? null;
+
+  const eligibility = checkRewardEligibility({
+    reward,
+    stampsCount: user.stamps_count,
+    pointsBalance: user.points_balance,
+  });
+  if (!eligibility.ok) {
+    throw new Error(eligibility.message);
   }
 
-  if (reward.stock <= 0) {
-    throw new Error('Maaf, stok hadiah ini sedang habis.');
-  }
-
-  if (reward.cost_type === 'STAMPS') {
-    if (user.stamps_count < reward.cost_amount) {
-      throw new Error(
-        `Stamp belum cukup. Kamu punya ${user.stamps_count}/${reward.cost_amount} stamp.`,
-      );
-    }
-    user.stamps_count -= reward.cost_amount;
-  } else {
-    if (user.points_balance < reward.cost_amount) {
-      throw new Error(
-        `Poin belum cukup. Kamu punya ${user.points_balance}/${reward.cost_amount} poin.`,
-      );
-    }
-    user.points_balance -= reward.cost_amount;
-  }
-
-  if (reward.stock < 999) {
-    reward.stock -= 1;
-  }
+  const redemption = applyRewardRedemption({
+    reward: eligibility.reward,
+    stampsCount: user.stamps_count,
+    pointsBalance: user.points_balance,
+  });
+  user.stamps_count = redemption.stampsCountAfter;
+  user.points_balance = redemption.pointsBalanceAfter;
+  eligibility.reward.stock = redemption.stockAfter;
 
   const now = new Date();
   const voucher: VoucherRecord = {
     voucher_id: `VCH-${randomAlphaNum(4)}`,
     owner_phone: user.phone,
-    reward_id: reward.id,
-    reward_title: reward.title,
-    cost_type: reward.cost_type,
-    cost_amount: reward.cost_amount,
+    reward_id: eligibility.reward.id,
+    reward_title: eligibility.reward.title,
+    cost_type: eligibility.reward.cost_type,
+    cost_amount: eligibility.reward.cost_amount,
     status: 'ACTIVE',
     created_at: now.toISOString(),
-    expires_at: addDaysIso(now, VOUCHER_EXPIRY_DAYS),
+    expires_at: voucherExpiresAt(now),
     redeemed_at: null,
   };
 
@@ -986,7 +850,7 @@ export async function redeemReward(
   return {
     voucher: clone(voucher),
     user: clone(user),
-    reward: clone(reward),
+    reward: clone(eligibility.reward),
   };
 }
 
@@ -1000,39 +864,29 @@ export async function redeemVoucherAtPos(
   const state = loadState();
   const code = input.voucher_id.trim().toUpperCase();
 
-  if (!code) {
-    throw new Error('Masukkan kode voucher pelanggan terlebih dahulu.');
-  }
-
-  const voucher = state.vouchers.find(
-    (v) => v.voucher_id.toUpperCase() === code,
-  );
-  if (!voucher) {
-    throw new Error(`Voucher "${code}" tidak ditemukan.`);
-  }
-
-  if (voucher.status === 'REDEEMED') {
-    throw new Error('Voucher ini sudah pernah ditukar sebelumnya.');
-  }
+  const voucher =
+    state.vouchers.find((v) => v.voucher_id.toUpperCase() === code) ?? null;
 
   const now = new Date();
-  if (
-    voucher.status === 'EXPIRED' ||
-    new Date(voucher.expires_at).getTime() < now.getTime()
-  ) {
-    voucher.status = 'EXPIRED';
-    persistState(state);
-    throw new Error('Voucher ini sudah melewati masa berlaku.');
+  const check = validateVoucherRedemption({code, voucher, now});
+  if (!check.ok) {
+    if (check.code === 'EXPIRED' && voucher) {
+      voucher.status = 'EXPIRED';
+      persistState(state);
+    }
+    throw new Error(check.message);
   }
 
-  voucher.status = 'REDEEMED';
-  voucher.redeemed_at = now.toISOString();
+  const targetVoucher = check.voucher;
+  const redeemed = redeemVoucher(targetVoucher, now);
+  targetVoucher.status = redeemed.status;
+  targetVoucher.redeemed_at = redeemed.redeemed_at;
   persistState(state);
 
-  const owner = state.users[voucher.owner_phone];
+  const owner = state.users[targetVoucher.owner_phone];
   return {
-    voucher: clone(voucher),
-    owner_name: owner?.name ?? voucher.owner_phone,
+    voucher: clone(targetVoucher),
+    owner_name: owner?.name ?? targetVoucher.owner_phone,
   };
 }
 
@@ -1047,66 +901,17 @@ export async function createGroupOrder(
   const state = loadState();
   const normalizedPhone = normalizeWhatsAppPhone(input.host_phone);
 
-  const host = state.users[normalizedPhone];
-  if (!host) {
-    throw new Error(
-      'Login dengan WhatsApp terlebih dahulu untuk membuat Group Order.',
-    );
-  }
-
-  const validItems = input.items.filter((i) => i.quantity > 0);
-  if (validItems.length === 0) {
-    throw new Error(
-      'Tambahkan minimal 1 pesanan kopi untuk memulai Group Order.',
-    );
-  }
-
-  const lineItems: GroupOrderLineItem[] = [];
-  let totalAmount = 0;
-  let bonusStamps = 0;
-
-  for (const item of validItems) {
-    const menu = state.catalog.menu_items.find((m) => m.id === item.menu_id);
-    if (!menu) {
-      throw new Error(`Item menu ${item.menu_id} tidak ditemukan.`);
-    }
-    totalAmount += menu.price * item.quantity;
-    bonusStamps += menu.bonus_stamp * item.quantity;
-    lineItems.push({
-      menu_id: menu.id,
-      name: menu.name,
-      price: menu.price,
-      quantity: item.quantity,
-      bonus_stamp: menu.bonus_stamp,
-      ordered_by: item.ordered_by?.trim() || host.name,
-    });
-  }
-
-  const estimatedStamps =
-    Math.floor(totalAmount / state.catalog.stamp_rule_idr) + bonusStamps;
-  const estimatedPoints = Math.floor(totalAmount / 1000);
-
-  const now = new Date();
-  const groupId = `GRP-${randomAlphaNum(6)}`;
-  const origin =
-    typeof window !== 'undefined' && window.location.origin
-      ? window.location.origin
-      : 'https://kopisquad.app';
-
-  const groupOrder: GroupOrderRecord = {
-    group_id: groupId,
-    title: input.title.trim() || `Ngopi Bareng ${host.name}`,
-    share_link: `${origin}/?group=${groupId}&ref=${host.referral_code}`,
-    host_phone: host.phone,
-    host_name: host.name,
-    items: lineItems,
-    total_amount_idr: totalAmount,
-    estimated_stamps: estimatedStamps,
-    estimated_points: estimatedPoints,
-    status: 'OPEN',
-    created_at: now.toISOString(),
-    expires_at: addMinutesIso(now, 60),
-  };
+const groupOrder = createGroupOrderDomain({
+    host: state.users[normalizedPhone] ?? null,
+    title: input.title,
+    items: input.items,
+    catalog: state.catalog,
+    groupId: `GRP-${randomAlphaNum(6)}`,
+    origin:
+      typeof window !== 'undefined' && window.location.origin
+        ? window.location.origin
+        : 'https://kopisquad.app',
+  });
 
   state.groupOrders.unshift(groupOrder);
   persistState(state);
