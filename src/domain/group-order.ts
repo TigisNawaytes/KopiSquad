@@ -4,6 +4,11 @@ import type {
   GroupOrderLineItem,
   GroupOrderRecord,
 } from '../types/database';
+import {
+  GROUP_ORDER_DEFAULT_ORIGIN,
+  GROUP_ORDER_EXPIRY_MINUTES,
+} from './constants';
+import {calcPointsEarned, calcStampsEarned} from './stamps';
 
 /**
  * Group Order domain — aturan bisnis "patungan ngopi" sebagai fungsi murni.
@@ -12,12 +17,10 @@ import type {
  * `src/services/mockApi.ts` sebelum ekstraksi modul ini.
  */
 
-/** Pembagi poin: 1 Point per Rp1.000 belanja. */
-export const GROUP_ORDER_POINT_DIVISOR_IDR = 1000;
 /** Masa berlaku tautan Group Order: 60 menit. */
-export const GROUP_ORDER_EXPIRY_MINUTES = 60;
+export {GROUP_ORDER_EXPIRY_MINUTES};
 /** Origin tautan saat berjalan di luar browser (fallback). */
-export const GROUP_ORDER_DEFAULT_ORIGIN = 'https://kopisquad.app';
+export {GROUP_ORDER_DEFAULT_ORIGIN};
 
 export interface GroupOrderHost {
   phone: string;
@@ -42,18 +45,18 @@ export interface CreateGroupOrderOptions {
   now?: Date;
 }
 
-/** Estimasi Stamp = floor(total/ambang) + bonus stamp menu. */
+/** Estimasi Stamp = floor(total/ambang) + bonus stamp menu (rumus stamps.ts). */
 export function estimateGroupOrderStamps(
   totalAmountIdr: number,
   bonusStamps: number,
   stampRuleIdr: number,
 ): number {
-  return Math.floor(totalAmountIdr / stampRuleIdr) + bonusStamps;
+  return calcStampsEarned(totalAmountIdr, bonusStamps, stampRuleIdr);
 }
 
-/** Estimasi Point = floor(total/1.000). */
+/** Estimasi Point = floor(total/1.000) (rumus stamps.ts). */
 export function estimateGroupOrderPoints(totalAmountIdr: number): number {
-  return Math.floor(totalAmountIdr / GROUP_ORDER_POINT_DIVISOR_IDR);
+  return calcPointsEarned(totalAmountIdr);
 }
 
 /** Tautan berbagi berisi group id dan referral code host. */

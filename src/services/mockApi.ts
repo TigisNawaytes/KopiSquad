@@ -21,6 +21,11 @@ import {createGroupOrder as createGroupOrderDomain} from '../domain/group-order'
 import {formatWhatsAppDisplay, normalizeWhatsAppPhone} from '../domain/phones';
 import {calcPointsEarned, calcStampsEarned} from '../domain/stamps';
 import {calcStreakUpdate} from '../domain/streak';
+import {
+  GROUP_ORDER_DEFAULT_ORIGIN,
+  MAX_TRANSACTION_HISTORY_LIMIT,
+  POINTS_EXPIRY_DAYS,
+} from '../domain/constants';
 import {computeReferralPayout} from '../domain/referral';
 import {applyRewardRedemption, checkRewardEligibility} from '../domain/rewards';
 import {
@@ -32,8 +37,6 @@ import {
 } from '../domain/vouchers';
 
 const STORAGE_KEY = 'kopisquad_mock_db_v3';
-const POINTS_EXPIRY_DAYS = 90;
-const MAX_TRANSACTION_HISTORY_LIMIT = 10;
 
 export const DEMO_CUSTOMER_PHONE = '6281234567890';
 export const DEMO_ADMIN_PHONE = '6280000000001';
@@ -332,6 +335,27 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+/**
+ * Terapkan kedaluwarsa ke seluruh voucher dalam state dan persist bila ada
+ * status yang berubah. Mengembalikan `true` bila terjadi perubahan (dan state
+ * sudah ditulis); dipakai `getAllActiveVouchers` & `getUserVouchers`.
+ */
+function expireVouchersInPlace(
+  state: MockDatabaseState,
+  now: Date,
+): boolean {
+  let mutated = false;
+  for (const v of state.vouchers) {
+    const updated = applyVoucherExpiry(v, now);
+    if (updated.status !== v.status) {
+      v.status = updated.status;
+      mutated = true;
+    }
+  }
+  if (mutated) persistState(state);
+  return mutated;
+}
+
 /** Read single document `config/catalog` (Rule 1: 1 document read) */
 export async function getCatalog(): Promise<CatalogConfig> {
   await delay(80);
@@ -428,16 +452,7 @@ export async function getAllActiveVouchers(): Promise<
   await delay(80);
   const state = loadState();
   const now = new Date();
-  let mutated = false;
-
-  for (const v of state.vouchers) {
-    const updated = applyVoucherExpiry(v, now);
-    if (updated.status !== v.status) {
-      v.status = updated.status;
-      mutated = true;
-    }
-  }
-  if (mutated) persistState(state);
+  expireVouchersInPlace(state, now);
 
   return clone(
     state.vouchers
@@ -627,16 +642,7 @@ export async function getUserVouchers(phone: string): Promise<VoucherRecord[]> {
   const state = loadState();
   const normalizedPhone = normalizeWhatsAppPhone(phone);
   const now = new Date();
-  let mutated = false;
-
-  for (const v of state.vouchers) {
-    const updated = applyVoucherExpiry(v, now);
-    if (updated.status !== v.status) {
-      v.status = updated.status;
-      mutated = true;
-    }
-  }
-  if (mutated) persistState(state);
+  expireVouchersInPlace(state, now);
 
   return clone(
     state.vouchers
@@ -910,7 +916,7 @@ export async function createGroupOrder(
     origin:
       typeof window !== 'undefined' && window.location.origin
         ? window.location.origin
-        : 'https://kopisquad.app',
+        : GROUP_ORDER_DEFAULT_ORIGIN,
   });
 
   state.groupOrders.unshift(groupOrder);

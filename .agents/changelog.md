@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased] - 2026-12-27 — T7: Konsolidasi Konstanta Domain & Sinkronisasi Kontrak Data (#8)
+### Added
+- `src/domain/constants.ts`: **satu sumber kebenaran** untuk 12 konstanta bisnis — `POINTS_RUPIAH_STEP` (1.000), `STREAK_BONUS_THRESHOLD` (3) & `STREAK_BONUS_POINTS` (20), `TIER1_REFERRAL_BONUS` (25) & `TIER2_REFERRAL_BONUS` (5), `VOUCHER_EXPIRY_DAYS` (30), `UNLIMITED_REWARD_STOCK` (999), `GROUP_ORDER_EXPIRY_MINUTES` (60) & `GROUP_ORDER_DEFAULT_ORIGIN`, `POINTS_EXPIRY_DAYS` (90), `MAX_TRANSACTION_HISTORY_LIMIT` (10). Nilai dipertahankan persis dari mockApi/rules; modul domain mengimpor dari sini dan tetap re-export nama publiknya agar API & test yang ada tidak berubah.
+- `.agents/data_schema.md`: koleksi **`groupOrders/{group_id}`** dicatat (bidang akurat dari `GroupOrderRecord`, estimasi Stamp/Point, status `OPEN`, kedaluwarsa 60 menit).
+
+### Changed
+- `src/domain/group-order.ts`: estimasi Stamp/Point **mendelegasikan ke `calcStampsEarned`/`calcPointsEarned`** dari `stamps.ts` — menghilangkan duplikasi rumus & konstanta (`GROUP_ORDER_POINT_DIVISOR_IDR` dihapus); masih di-re-export sebagai `estimateGroupOrderStamps`/`estimateGroupOrderPoints` agar API stabil.
+- `src/services/mockApi.ts`: konstanta lokal duplikat diangkat ke `constants.ts`; fallback origin Group Order memakai `GROUP_ORDER_DEFAULT_ORIGIN` domain; blok kedaluwarsa voucher yang digandakan di `getAllActiveVouchers` & `getUserVouchers` diekstrak ke helper `expireVouchersInPlace`. Signature publik **identik** (terverifikasi diff ekspor).
+- `.agents/data_schema.md`: katalog disinkronkan ke kode yang berjalan — **6 menu** (`MN-01`…`MN-06`) & **5 Reward** (`RWD-01`…`RWD-05`, stok `999` tak-terbatas, `15`/`25` terbatas) persis `catalog.ts`; frasa usang "status klaim QR dinamis" pada `transactions` dibersihkan; penomoran seksi disesuaikan.
+- `src/domain/stamps.ts`, `streak.ts`, `referral.ts`, `rewards.ts`, `vouchers.ts`: konstanta bisnis diimpor dari `constants.ts` (re-export publik dipertahankan; perilaku & nilai tidak berubah).
+
+### Test
+- Jumlah tetap sama (98 lulus di 8 berkas) — konsolidasi murni mekanis, tidak mengubah semantik; lint (`tsc --noEmit`) bersih; build produksi sukses; ekspor publik mockApi terverifikasi identik.
+
 ## [Unreleased] - 2026-12-27 — Modul Domain Murni (Fase T2–T6)
 ### Added
 - `src/domain/phones.ts`: fungsi murni `normalizeWhatsAppPhone` (awalan `0`/`8` → `62`, karakter non-digit dihapus, input kosong → `''`) dan `formatWhatsAppDisplay` (`+62 xxx-xxxx-xxxx`), dapat dieksekusi tanpa window/localStorage.

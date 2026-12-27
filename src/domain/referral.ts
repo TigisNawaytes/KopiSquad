@@ -18,11 +18,15 @@
  * berdasarkan hasil fungsi ini.
  */
 import type {ReferralPayout, UserProfile} from '../types/database';
+import {
+  TIER1_REFERRAL_BONUS,
+  TIER2_REFERRAL_BONUS,
+} from './constants';
 
 /** Bonus Points Referral Tier 1 (referrer langsung) — nilai persis dari mockApi. */
-export const TIER1_REFERRAL_BONUS = 25;
+export {TIER1_REFERRAL_BONUS};
 /** Bonus Points Referral Tier 2 (referrer tidak langsung) — nilai persis dari mockApi. */
-export const TIER2_REFERRAL_BONUS = 5;
+export {TIER2_REFERRAL_BONUS};
 
 export interface ComputeReferralPayoutInput {
   /** Phone Member yang bertransaksi (referree / pembeli). */

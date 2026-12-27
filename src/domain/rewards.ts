@@ -1,4 +1,5 @@
 import type {RewardItem} from '../types/database';
+import {UNLIMITED_REWARD_STOCK} from './constants';
 
 /**
  * Domain murni: Kelayakan penukaran Reward & pengurangan stok Catalog.
@@ -9,7 +10,7 @@ import type {RewardItem} from '../types/database';
  */
 
 /** Stok tak-terbatas: nilai konvensi katalog yang tidak pernah berkurang. */
-export const UNLIMITED_REWARD_STOCK = 999;
+export {UNLIMITED_REWARD_STOCK};
 
 export type RewardEligibilityErrorCode =
   | 'REWARD_NOT_FOUND'

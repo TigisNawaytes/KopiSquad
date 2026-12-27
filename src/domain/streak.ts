@@ -14,11 +14,16 @@
  * 4. Tanpa kunjungan sebelumnya (`lastVisitDate === null`): streak dimulai dari 1.
  */
 
+import {
+  STREAK_BONUS_POINTS,
+  STREAK_BONUS_THRESHOLD,
+} from './constants';
+
 /** Ambang hari berurutan untuk bonus Habit Streak (PRD §3B: 3 hari). */
-export const STREAK_BONUS_THRESHOLD = 3;
+export {STREAK_BONUS_THRESHOLD};
 
 /** Besar bonus Point yang diberikan saat streak mencapai kelipatan ambang. */
-export const STREAK_BONUS_POINTS = 20;
+export {STREAK_BONUS_POINTS};
 
 /** Hasil penghitungan Habit Streak untuk satu kunjungan (tanggal). */
 export interface StreakUpdate {

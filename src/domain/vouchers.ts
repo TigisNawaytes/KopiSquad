@@ -1,4 +1,5 @@
 import type {VoucherRecord} from '../types/database';
+import {VOUCHER_EXPIRY_DAYS} from './constants';
 
 /**
  * Domain murni: siklus hidup Voucher — kedaluwarsa dan transisi status
@@ -10,7 +11,7 @@ import type {VoucherRecord} from '../types/database';
  */
 
 /** Masa berlaku voucher sejak dibuat (hari), sinkron dengan `.agents/rules.md`. */
-export const VOUCHER_EXPIRY_DAYS = 30;
+export {VOUCHER_EXPIRY_DAYS};
 
 export type VoucherRedemptionErrorCode =
   | 'EMPTY_CODE'

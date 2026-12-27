@@ -5,8 +5,7 @@
  * Modul bebas efek samping — dapat dieksekusi tanpa window/localStorage.
  */
 
-/** Setiap kelipatan Rp1.000 nilai belanja menghasilkan 1 Point. */
-const POINTS_RUPIAH_STEP = 1000;
+import {POINTS_RUPIAH_STEP} from './constants';
 
 /**
  * Stamp dasar dari nilai belanja: 1 Stamp per kelipatan ambang rupiah, dibulatkan
