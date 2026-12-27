@@ -22,11 +22,11 @@ import {createGroupOrder as createGroupOrderDomain} from '../domain/group-order'
 import {formatWhatsAppDisplay, normalizeWhatsAppPhone} from '../domain/phones';
 import {calcPointsEarned, calcStampsEarned} from '../domain/stamps';
 
+import {calcStreakUpdate} from '../domain/streak';
+
 const STORAGE_KEY = 'kopisquad_mock_db_v3';
 const POINTS_EXPIRY_DAYS = 90;
 const VOUCHER_EXPIRY_DAYS = 30;
-const STREAK_BONUS_THRESHOLD = 3;
-const STREAK_BONUS_POINTS = 20;
 const TIER1_REFERRAL_BONUS = 25;
 const TIER2_REFERRAL_BONUS = 5;
 const MAX_TRANSACTION_HISTORY_LIMIT = 10;
@@ -57,12 +57,6 @@ function toIsoDateOnly(date: Date): string {
 function addDaysIso(from: Date, days: number): string {
   const next = new Date(from.getTime() + days * 24 * 60 * 60 * 1000);
   return next.toISOString();
-}
-
-function daysBetweenDateStrings(prevDateStr: string, nextDateStr: string): number {
-  const prev = new Date(`${prevDateStr}T00:00:00Z`).getTime();
-  const next = new Date(`${nextDateStr}T00:00:00Z`).getTime();
-  return Math.round((next - prev) / (24 * 60 * 60 * 1000));
 }
 
 function randomAlphaNum(length: number): string {
@@ -719,22 +713,15 @@ export async function processPosTransaction(
   const todayStr = toIsoDateOnly(now);
 
   // 1. Habit Streak Calculation (PRD §3B: 3 hari berturut-turut -> +20 poin)
-  let streakBonusPoints = 0;
-  if (!user.last_visit_date) {
-    user.streak_days = 1;
-  } else {
-    const dayDiff = daysBetweenDateStrings(user.last_visit_date, todayStr);
-    if (dayDiff === 1) {
-      user.streak_days += 1;
-      if (user.streak_days % STREAK_BONUS_THRESHOLD === 0) {
-        streakBonusPoints = STREAK_BONUS_POINTS;
-      }
-    } else if (dayDiff > 1) {
-      user.streak_days = 1;
-    } else if (dayDiff === 0 && user.streak_days === 0) {
-      user.streak_days = 1;
-    }
-  }
+  //    Didelegasikan ke modul domain murni `streak.ts` (perilaku hari-sama,
+  //    hari berturut, hari lompat, dan kunjungan pertama ditetapkan di sana).
+  const streakUpdate = calcStreakUpdate(
+    user.last_visit_date,
+    todayStr,
+    user.streak_days,
+  );
+  const streakBonusPoints = streakUpdate.streak_bonus_points;
+  user.streak_days = streakUpdate.streak_days;
   user.last_visit_date = todayStr;
 
   // 2. Credit stamps & points + refresh 90-day expiry
