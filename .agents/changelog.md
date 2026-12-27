@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased] - 2026-12-27 — T5: Modul Domain Rewards & Vouchers (#7)
+### Added
+- `src/domain/rewards.ts` — modul murni kelayakan penukaran Reward: `checkRewardEligibility` (Reward ditemukan → stok tersedia → saldo Stamp/Point cukup, urutan & pesan persis `redeemReward`), `computeStockAfterRedemption` (stok terbatas berkurang 1; nilai 999 tak-terbatas tidak berkurang; stok habis tidak menjadi negatif), dan `applyRewardRedemption` (pemotongan saldo + pembaruan stok). Konstanta `UNLIMITED_REWARD_STOCK = 999` berada di modul ini.
+- `src/domain/vouchers.ts` — modul murni siklus hidup Voucher: `applyVoucherExpiry` (transisi `ACTIVE → EXPIRED`), `validateVoucherRedemption` (kode kosong / tidak ditemukan / `REDEEMED` sekali pakai / kedaluwarsa — urutan & pesan persis `redeemVoucherAtPos`), `redeemVoucher` (transisi `ACTIVE → REDEEMED` + `redeemed_at`), `voucherExpiresAt`, serta konstanta `VOUCHER_EXPIRY_DAYS = 30`.
+- Unit test Vitest `src/domain/rewards.test.ts` (12 kasus) & `src/domain/vouchers.test.ts` (14 kasus) — kelayakan Stamps/Points cukup & kurang, stok habis/terbatas/tak-terbatas, kedaluwarsa, penolakan REDEEMED, kode kosong/tidak ditemukan, dan transisi status.
+- `mockApi.ts` sekarang memakai `VOUCHER_EXPIRY_DAYS` dari `src/domain/vouchers.ts` (satu sumber konstanta; konstanta lokal duplikat dihapus).
+
+### Changed
+- `src/services/mockApi.ts` (signature publik & perilaku tidak berubah): `redeemReward` mendelegasikan kelayakan & pengurangan stok ke `checkRewardEligibility`/`applyRewardRedemption`; `redeemVoucherAtPos`, `getAllActiveVouchers`, dan `getUserVouchers` mendelegasikan kedaluwarsa & transisi status ke `applyVoucherExpiry`/`validateVoucherRedemption`/`redeemVoucher`; masa berlaku voucher dibuat via `voucherExpiresAt`.
+- UI, `src/types/database.ts`, dan `src/services/mockApi.test.ts` tidak diubah; perilaku `redeemReward`/`redeemVoucherAtPos` diverifikasi setara (stamp/poin kurang, stok 999 tetap, stok terbatas 25→24, REDEEMED ditolak, kode kosong/tidak ditemukan, case-insensitive kode voucher).
+
 ## [Unreleased] - 2026-12-27 — T0.1: Fondasi Test Runner Vitest (#2)
 ### Added
 - Vitest `5.1.2` sebagai devDependency (kompatibel dengan Vite `^8.3.0` yang terpasang), dikunci melalui `bun.lock` (satu-satunya lockfile repo yang dipertahankan; tanpa `package-lock.json` baru).

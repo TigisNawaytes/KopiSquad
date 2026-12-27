@@ -17,10 +17,20 @@ import type {
   UserRole,
   VoucherRecord,
 } from '../types/database';
+import {
+  applyRewardRedemption,
+  checkRewardEligibility,
+} from '../domain/rewards';
+import {
+  applyVoucherExpiry,
+  redeemVoucher,
+  validateVoucherRedemption,
+  voucherExpiresAt,
+  VOUCHER_EXPIRY_DAYS,
+} from '../domain/vouchers';
 
 const STORAGE_KEY = 'kopisquad_mock_db_v3';
 const POINTS_EXPIRY_DAYS = 90;
-const VOUCHER_EXPIRY_DAYS = 30;
 const STREAK_BONUS_THRESHOLD = 3;
 const STREAK_BONUS_POINTS = 20;
 const TIER1_REFERRAL_BONUS = 25;
@@ -537,12 +547,13 @@ export async function getAllActiveVouchers(): Promise<
 > {
   await delay(80);
   const state = loadState();
-  const nowMs = Date.now();
+  const now = new Date();
   let mutated = false;
 
   for (const v of state.vouchers) {
-    if (v.status === 'ACTIVE' && new Date(v.expires_at).getTime() < nowMs) {
-      v.status = 'EXPIRED';
+    const updated = applyVoucherExpiry(v, now);
+    if (updated.status !== v.status) {
+      v.status = updated.status;
       mutated = true;
     }
   }
@@ -735,12 +746,13 @@ export async function getUserVouchers(phone: string): Promise<VoucherRecord[]> {
   await delay(100);
   const state = loadState();
   const normalizedPhone = normalizeWhatsAppPhone(phone);
-  const nowMs = Date.now();
+  const now = new Date();
   let mutated = false;
 
   for (const v of state.vouchers) {
-    if (v.status === 'ACTIVE' && new Date(v.expires_at).getTime() < nowMs) {
-      v.status = 'EXPIRED';
+    const updated = applyVoucherExpiry(v, now);
+    if (updated.status !== v.status) {
+      v.status = updated.status;
       mutated = true;
     }
   }
@@ -937,46 +949,38 @@ export async function redeemReward(
     throw new Error('Silakan login dengan nomor WhatsApp terlebih dahulu.');
   }
 
-  const reward = state.catalog.rewards.find((r) => r.id === input.reward_id);
-  if (!reward) {
-    throw new Error('Hadiah tidak ditemukan di katalog.');
+  const reward =
+    state.catalog.rewards.find((r) => r.id === input.reward_id) ?? null;
+
+  const eligibility = checkRewardEligibility({
+    reward,
+    stampsCount: user.stamps_count,
+    pointsBalance: user.points_balance,
+  });
+  if (!eligibility.ok) {
+    throw new Error(eligibility.message);
   }
 
-  if (reward.stock <= 0) {
-    throw new Error('Maaf, stok hadiah ini sedang habis.');
-  }
-
-  if (reward.cost_type === 'STAMPS') {
-    if (user.stamps_count < reward.cost_amount) {
-      throw new Error(
-        `Stamp belum cukup. Kamu punya ${user.stamps_count}/${reward.cost_amount} stamp.`,
-      );
-    }
-    user.stamps_count -= reward.cost_amount;
-  } else {
-    if (user.points_balance < reward.cost_amount) {
-      throw new Error(
-        `Poin belum cukup. Kamu punya ${user.points_balance}/${reward.cost_amount} poin.`,
-      );
-    }
-    user.points_balance -= reward.cost_amount;
-  }
-
-  if (reward.stock < 999) {
-    reward.stock -= 1;
-  }
+  const redemption = applyRewardRedemption({
+    reward: eligibility.reward,
+    stampsCount: user.stamps_count,
+    pointsBalance: user.points_balance,
+  });
+  user.stamps_count = redemption.stampsCountAfter;
+  user.points_balance = redemption.pointsBalanceAfter;
+  eligibility.reward.stock = redemption.stockAfter;
 
   const now = new Date();
   const voucher: VoucherRecord = {
     voucher_id: `VCH-${randomAlphaNum(4)}`,
     owner_phone: user.phone,
-    reward_id: reward.id,
-    reward_title: reward.title,
-    cost_type: reward.cost_type,
-    cost_amount: reward.cost_amount,
+    reward_id: eligibility.reward.id,
+    reward_title: eligibility.reward.title,
+    cost_type: eligibility.reward.cost_type,
+    cost_amount: eligibility.reward.cost_amount,
     status: 'ACTIVE',
     created_at: now.toISOString(),
-    expires_at: addDaysIso(now, VOUCHER_EXPIRY_DAYS),
+    expires_at: voucherExpiresAt(now),
     redeemed_at: null,
   };
 
@@ -986,7 +990,7 @@ export async function redeemReward(
   return {
     voucher: clone(voucher),
     user: clone(user),
-    reward: clone(reward),
+    reward: clone(eligibility.reward),
   };
 }
 
@@ -1000,39 +1004,29 @@ export async function redeemVoucherAtPos(
   const state = loadState();
   const code = input.voucher_id.trim().toUpperCase();
 
-  if (!code) {
-    throw new Error('Masukkan kode voucher pelanggan terlebih dahulu.');
-  }
-
-  const voucher = state.vouchers.find(
-    (v) => v.voucher_id.toUpperCase() === code,
-  );
-  if (!voucher) {
-    throw new Error(`Voucher "${code}" tidak ditemukan.`);
-  }
-
-  if (voucher.status === 'REDEEMED') {
-    throw new Error('Voucher ini sudah pernah ditukar sebelumnya.');
-  }
+  const voucher =
+    state.vouchers.find((v) => v.voucher_id.toUpperCase() === code) ?? null;
 
   const now = new Date();
-  if (
-    voucher.status === 'EXPIRED' ||
-    new Date(voucher.expires_at).getTime() < now.getTime()
-  ) {
-    voucher.status = 'EXPIRED';
-    persistState(state);
-    throw new Error('Voucher ini sudah melewati masa berlaku.');
+  const check = validateVoucherRedemption({code, voucher, now});
+  if (!check.ok) {
+    if (check.code === 'EXPIRED' && voucher) {
+      voucher.status = 'EXPIRED';
+      persistState(state);
+    }
+    throw new Error(check.message);
   }
 
-  voucher.status = 'REDEEMED';
-  voucher.redeemed_at = now.toISOString();
+  const targetVoucher = check.voucher;
+  const redeemed = redeemVoucher(targetVoucher, now);
+  targetVoucher.status = redeemed.status;
+  targetVoucher.redeemed_at = redeemed.redeemed_at;
   persistState(state);
 
-  const owner = state.users[voucher.owner_phone];
+  const owner = state.users[targetVoucher.owner_phone];
   return {
-    voucher: clone(voucher),
-    owner_name: owner?.name ?? voucher.owner_phone,
+    voucher: clone(targetVoucher),
+    owner_name: owner?.name ?? targetVoucher.owner_phone,
   };
 }
 
