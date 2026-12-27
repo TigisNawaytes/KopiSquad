@@ -1,3 +1,4 @@
+import {computeReferralPayout} from '../domain/referral';
 import type {
   CatalogConfig,
   CreateGroupOrderInput,
@@ -23,8 +24,6 @@ const POINTS_EXPIRY_DAYS = 90;
 const VOUCHER_EXPIRY_DAYS = 30;
 const STREAK_BONUS_THRESHOLD = 3;
 const STREAK_BONUS_POINTS = 20;
-const TIER1_REFERRAL_BONUS = 25;
-const TIER2_REFERRAL_BONUS = 5;
 const MAX_TRANSACTION_HISTORY_LIMIT = 10;
 
 export const DEMO_CUSTOMER_PHONE = '6281234567890';
@@ -849,50 +848,34 @@ export async function processPosTransaction(
   user.lifetime_points += totalAddedPoints;
   user.points_expires_at = addDaysIso(now, POINTS_EXPIRY_DAYS);
 
-  // 3. 2-Tier Referral Payout (max 2 tiers, anti self-referral)
+  // 3. 2-Tier Referral Payout (max 2 tiers, anti self-referral) —
+  //    komputasi kelayakan & nilai didelegasikan ke domain murni (perilaku setara).
   let referralPayout: ReferralPayout | null = null;
-  const qualifiesForReferral = amountIdr >= state.catalog.stamp_rule_idr;
+  const payout = computeReferralPayout({
+    buyerPhone: user.phone,
+    referredByTier1: user.referred_by_tier1,
+    referredByTier2: user.referred_by_tier2,
+    amountIdr,
+    qualifyingThresholdIdr: state.catalog.stamp_rule_idr,
+    users: state.users,
+  });
 
-  if (
-    qualifiesForReferral &&
-    user.referred_by_tier1 &&
-    user.referred_by_tier1 !== user.phone
-  ) {
-    const tier1User = state.users[user.referred_by_tier1];
-    let tier1Bonus = 0;
-    let tier2Phone: string | null = null;
-    let tier2Bonus = 0;
-
+  if (payout) {
+    const tier1User = payout.tier1_phone ? state.users[payout.tier1_phone] : null;
     if (tier1User) {
-      tier1Bonus = TIER1_REFERRAL_BONUS;
-      tier1User.points_balance += tier1Bonus;
-      tier1User.lifetime_points += tier1Bonus;
-      tier1User.squad_stats.total_bonus_earned += tier1Bonus;
+      tier1User.points_balance += payout.tier1_bonus;
+      tier1User.lifetime_points += payout.tier1_bonus;
+      tier1User.squad_stats.total_bonus_earned += payout.tier1_bonus;
     }
 
-    if (
-      user.referred_by_tier2 &&
-      user.referred_by_tier2 !== user.phone &&
-      user.referred_by_tier2 !== user.referred_by_tier1
-    ) {
-      const tier2User = state.users[user.referred_by_tier2];
-      if (tier2User) {
-        tier2Phone = tier2User.phone;
-        tier2Bonus = TIER2_REFERRAL_BONUS;
-        tier2User.points_balance += tier2Bonus;
-        tier2User.lifetime_points += tier2Bonus;
-        tier2User.squad_stats.total_bonus_earned += tier2Bonus;
-      }
+    const tier2User = payout.tier2_phone ? state.users[payout.tier2_phone] : null;
+    if (tier2User) {
+      tier2User.points_balance += payout.tier2_bonus;
+      tier2User.lifetime_points += payout.tier2_bonus;
+      tier2User.squad_stats.total_bonus_earned += payout.tier2_bonus;
     }
 
-    if (tier1Bonus > 0 || tier2Bonus > 0) {
-      referralPayout = {
-        tier1_phone: tier1User ? tier1User.phone : null,
-        tier1_bonus: tier1Bonus,
-        tier2_phone: tier2Phone,
-        tier2_bonus: tier2Bonus,
-      };
-    }
+    referralPayout = payout;
   }
 
   // 4. Simpan transaksi langsung sebagai CLAIMED (poin sudah masuk)

@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased] - 2026-12-27 — T4: Modul Domain Referral 2-Tier (#5)
+### Added
+- `src/domain/referral.ts`: modul domain murni `computeReferralPayout` yang memutuskan kelayakan & nilai payout **Points Referral** (Referral Network 2 tingkat) — anti self-referral, pembatasan maksimal 2 tingkat (Tier 2 wajib berbeda dari Tier 1 maupun pembeli), penghormatan ambang rupiah (di bawah ambang tanpa payout), dan penanganan aman referrer yang sudah tidak ada di data (tanpa error).
+- Konstanta `TIER1_REFERRAL_BONUS` (+25) dan `TIER2_REFERRAL_BONUS` (+5) diletakkan di modul referral (nilai persis dari `mockApi.ts`; sumber tunggal — tanpa `constants.ts` bersama).
+- `src/domain/referral.test.ts`: 11 kasus uji — payout Tier 1 saja, Tier 1 + Tier 2, penolakan self-referral, penolakan tier2 = tier1, penolakan tier2 = pembeli, batas kualifikasi ambang (tepat ambang ≥ payout, di bawah ambang null), referrer hilang di data (Tier 1 / Tier 2 / seluruh jaringan) aman tanpa error.
+
+### Changed
+- `src/services/mockApi.ts`: komputasi payout referral 2-tier di `processPosTransaction` didelegasikan ke `computeReferralPayout` (signature publik & perilaku setara); konstanta bonus lokal dihapus agar satu sumber kebenaran di modul domain.
+
 ## [Unreleased] - 2026-12-27 — T0.1: Fondasi Test Runner Vitest (#2)
 ### Added
 - Vitest `5.1.2` sebagai devDependency (kompatibel dengan Vite `^8.3.0` yang terpasang), dikunci melalui `bun.lock` (satu-satunya lockfile repo yang dipertahankan; tanpa `package-lock.json` baru).
