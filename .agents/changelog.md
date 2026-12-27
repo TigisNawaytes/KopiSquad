@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] - 2026-12-27 — T1: Fondasi Test Runner Vitest (#2)
+## [Unreleased] - 2026-12-27 — T0.1: Fondasi Test Runner Vitest (#2)
 ### Added
 - Vitest `5.1.2` sebagai devDependency (kompatibel dengan Vite `^8.3.0` yang terpasang), dikunci melalui `bun.lock` (satu-satunya lockfile repo yang dipertahankan; tanpa `package-lock.json` baru).
 - Script `test` (`vitest run`, mode run-once, tanpa watch) pada `package.json`.

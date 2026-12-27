@@ -1,5 +1,8 @@
 # Project Backlog & Execution Tasks
 
+## Fondasi: Test Runner & Pola Pengujian (Vitest)
+- [x] **T0.1 — Fondasi Test Runner Vitest:** Pasang Vitest sebagai devDependency (kompatibel Vite `^8.3.0`), tambah skrip `npm test` (`vitest run`, mode run-once), konfigurasi `test: { environment: 'node' }` pada satu sumber konfigurasi (`vite.config.ts` via `vitest/config`), dan tulis smoke test `src/services/mockApi.test.ts` (5 kasus untuk `normalizeWhatsAppPhone`, menguji perilaku eksternal tanpa mengubah logika produk).
+
 ## Fase 1: UI Prototype & Mock Engine (Google AI Studio)
 - [x] **T1.1 — TypeScript Types & Mock API:** Buat `src/types/database.ts` dan `src/services/mockApi.ts` yang mematuhi `.agents/data_schema.md` (termasuk logika transaksi kasir lookup member, perhitungan streak, 2-tier referral, dan group order).
 - [x] **T1.2 — App Shell & Auth Modal:** Buat layout mobile-first (`max-w-[430px]`), bottom navigation 4 tab, dan modal login cepat via Nomor WhatsApp.
