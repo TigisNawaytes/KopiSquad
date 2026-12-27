@@ -1,4 +1,3 @@
-import {computeReferralPayout} from '../domain/referral';
 import type {
   CatalogConfig,
   CreateGroupOrderInput,
