@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] - 2026-12-27 — T1: Fondasi Test Runner Vitest (#2)
+### Added
+- Vitest `5.1.2` sebagai devDependency (kompatibel dengan Vite `^8.3.0` yang terpasang), dikunci melalui `bun.lock` (satu-satunya lockfile repo yang dipertahankan; tanpa `package-lock.json` baru).
+- Script `test` (`vitest run`, mode run-once, tanpa watch) pada `package.json`.
+- Konfigurasi `test: { environment: 'node' }` di `vite.config.ts` — satu sumber konfigurasi dengan Vite, tanpa berkas konfigurasi duplikat (`defineConfig` dialihkan ke `vitest/config`).
+- Smoke test `src/services/mockApi.test.ts`: 5 kasus untuk helper murni `normalizeWhatsAppPhone` (fungsi yang sudah ada, tanpa logika baru).
+
 ## [0.5.0] - 2026-12-18 — Kasir Member Lookup: Poin Langsung Masuk, Tanpa QR Transaksi & Tanpa QRIS
 ### Added
 - `member_id` (kode pendek, misal `KS-7890`) pada profil pelanggan (`users/{phone}`), dibuat otomatis unik saat registrasi.
