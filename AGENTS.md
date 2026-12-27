@@ -21,3 +21,17 @@ Aplikasi Progressive Web App (PWA) berbasis mobile-first untuk retensi pelanggan
 - **Kontrak Skema Database:** `.agents/data_schema.md`
 - **Panduan UI/UX & Palet Warna:** `.agents/design.md`
 - **Aturan Keras & Biaya Server:** `.agents/rules.md`
+
+## Agent skills
+
+### Issue tracker
+
+Issues, specs, dan tickets repo ini hidup di GitHub Issues via `gh` CLI. Lihat `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Lima peran triase kanonis dipetakan ke label: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Lihat `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: satu `GLOSSARY.md` di root + `docs/adr/` untuk keputusan. Lihat `docs/agents/domain.md`.
