@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased] - 2026-12-27 — T3: Modul Domain Habit Streak (#6)
+### Added
+- `src/domain/streak.ts`: modul murni penghitung **Habit Streak** harian dan bonus Point; konstanta bisnis `STREAK_BONUS_THRESHOLD = 3` dan `STREAK_BONUS_POINTS = 20` (nilai dipertahankan persis dari `mockApi.ts`), diletakkan di modul (tanpa `constants.ts` bersama).
+- `src/domain/streak.test.ts`: 13 kasus uji yang menetapkan perilaku streak secara eksplisit — kunjungan hari sama (tidak bertambah, tidak terputus, tidak memicu bonus), hari berturut (selisih 1 hari → +1, bonus tiap kelipatan 3), hari lompat (>1 hari → reset ke 1), tanpa kunjungan sebelumnya (mulai dari 1), serta batas ambang (hari ke-3 tepat ambang → bonus, hari ke-4/5 tanpa bonus, hari ke-6 bonus lagi).
+
+### Changed
+- `src/services/mockApi.ts`: perhitungan streak pada `processPosTransaction` didelegasikan ke `calcStreakUpdate` dari modul domain (signature publik mockApi tidak berubah); cabang mati `dayDiff === 0 && streak_days === 0` dan konstanta/helper lokal `STREAK_BONUS_*` serta `daysBetweenDateStrings` dihapus — perilaku hari-sama kini didokumentasikan lewat test, bukan cabang tersembunyi.
+
 ## [Unreleased] - 2026-12-27 — T0.1: Fondasi Test Runner Vitest (#2)
 ### Added
 - Vitest `5.1.2` sebagai devDependency (kompatibel dengan Vite `^8.3.0` yang terpasang), dikunci melalui `bun.lock` (satu-satunya lockfile repo yang dipertahankan; tanpa `package-lock.json` baru).
