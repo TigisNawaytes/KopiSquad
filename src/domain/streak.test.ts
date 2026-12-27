@@ -32,6 +32,13 @@ describe('Habit Streak: kunjungan di hari yang sama', () => {
       },
     );
   });
+
+  it('dengan streak 0 (anomali cabang mati lama) tetap 0 — bukan reset ke 1', () => {
+    expect(calcStreakUpdate(visitOn(0), visitOn(0), 0)).toEqual({
+      streak_days: 0,
+      streak_bonus_points: 0,
+    });
+  });
 });
 
 describe('Habit Streak: kunjungan berturut-turut (selisih 1 hari)', () => {

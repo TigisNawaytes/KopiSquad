@@ -901,7 +901,7 @@ export async function createGroupOrder(
   const state = loadState();
   const normalizedPhone = normalizeWhatsAppPhone(input.host_phone);
 
-const groupOrder = createGroupOrderDomain({
+  const groupOrder = createGroupOrderDomain({
     host: state.users[normalizedPhone] ?? null,
     title: input.title,
     items: input.items,
