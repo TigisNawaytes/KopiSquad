@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] - 2026-12-27 — T6: Modul Domain Group Order & Catalog (#4)
+### Added
+- `src/domain/group-order.ts`: logika murni pembuatan **Group Order** sebagai seam siap Fase 2 — estimasi Stamp = `floor(total/ambang)` + bonus (ambang dibaca dari katalog), estimasi Point = `floor(total/1000)`, validasi (tanpa item valid ditolak, item menu tak dikenal ditolak, **host** tidak ditemukan ditolak), build **share link** berisi `group_id` + `referral_code` host, kedaluwarsa 60 menit. Perilaku (urutan validasi, pesan error, format tautan, judul default `Ngopi Bareng <host>`) dipertahankan PERSIS dari `createGroupOrder` mockApi lama.
+- `src/domain/catalog.ts`: data katalog **aktual** yang dijalankan kode sebagai satu sumber kebenaran — 6 menu (`MN-01`…`MN-06`) dan 5 `Reward` (`RWD-01`…`RWD-05`), ambang stamp Rp25.000, di-*deep-freeze* penuh agar tak termutasi konsumen.
+- `src/domain/group-order.test.ts` (16 kasus) & `src/domain/catalog.test.ts` (8 kasus): mengunci estimasi Stamp/Point, penolakan jalur tidak valid (item kosong, item tak dikenal, host tak ada), kelengkapan katalog (6 menu & 5 Reward), serta immutabilitas (mutasi melempar `TypeError`, data tidak berubah).
+- `src/services/mockApi.ts`: seed `config/catalog` kini dibaca dari `CATALOG` domain (via clone agar state tetap mutable) dan `createGroupOrder` mendelegasikan komputasi ke fungsi domain; seluruh signature API publik & perilaku tidak berubah.
+
 ## [Unreleased] - 2026-12-27 — T0.1: Fondasi Test Runner Vitest (#2)
 ### Added
 - Vitest `5.1.2` sebagai devDependency (kompatibel dengan Vite `^8.3.0` yang terpasang), dikunci melalui `bun.lock` (satu-satunya lockfile repo yang dipertahankan; tanpa `package-lock.json` baru).

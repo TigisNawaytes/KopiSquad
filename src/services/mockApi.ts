@@ -1,7 +1,6 @@
 import type {
   CatalogConfig,
   CreateGroupOrderInput,
-  GroupOrderLineItem,
   GroupOrderRecord,
   LoginWithWhatsAppInput,
   LoginWithWhatsAppResult,
@@ -17,6 +16,8 @@ import type {
   UserRole,
   VoucherRecord,
 } from '../types/database';
+import {CATALOG} from '../domain/catalog';
+import {createGroupOrder as createGroupOrderDomain} from '../domain/group-order';
 
 const STORAGE_KEY = 'kopisquad_mock_db_v3';
 const POINTS_EXPIRY_DAYS = 90;
@@ -52,11 +53,6 @@ function toIsoDateOnly(date: Date): string {
 
 function addDaysIso(from: Date, days: number): string {
   const next = new Date(from.getTime() + days * 24 * 60 * 60 * 1000);
-  return next.toISOString();
-}
-
-function addMinutesIso(from: Date, minutes: number): string {
-  const next = new Date(from.getTime() + minutes * 60 * 1000);
   return next.toISOString();
 }
 
@@ -123,96 +119,7 @@ function createInitialState(): MockDatabaseState {
     new Date(now.getTime() - 24 * 60 * 60 * 1000),
   );
 
-  const catalog: CatalogConfig = {
-    updated_at: '2026-11-24T08:00:00Z',
-    stamp_rule_idr: 25000,
-    menu_items: [
-      {
-        id: 'MN-01',
-        name: 'Es Kopi Susu Gula Aren',
-        price: 22000,
-        category: 'Coffee',
-        bonus_stamp: 0,
-      },
-      {
-        id: 'MN-02',
-        name: 'Manual Brew V60',
-        price: 28000,
-        category: 'Coffee',
-        bonus_stamp: 1,
-      },
-      {
-        id: 'MN-03',
-        name: 'Butter Croissant',
-        price: 21000,
-        category: 'Pastry',
-        bonus_stamp: 0,
-      },
-      {
-        id: 'MN-04',
-        name: 'Oat Milk Latte Signature',
-        price: 32000,
-        category: 'Coffee',
-        bonus_stamp: 1,
-      },
-      {
-        id: 'MN-05',
-        name: 'Iced Matcha Uji Latte',
-        price: 29000,
-        category: 'Non-Coffee',
-        bonus_stamp: 0,
-      },
-      {
-        id: 'MN-06',
-        name: 'Almond Pain au Chocolat',
-        price: 24000,
-        category: 'Pastry',
-        bonus_stamp: 0,
-      },
-    ],
-    rewards: [
-      {
-        id: 'RWD-01',
-        title: 'Free Extra Espresso Shot',
-        category: 'Beverage',
-        cost_type: 'POINTS',
-        cost_amount: 100,
-        stock: 999,
-      },
-      {
-        id: 'RWD-02',
-        title: '1x Es Kopi Susu Gula Aren',
-        category: 'Beverage',
-        cost_type: 'STAMPS',
-        cost_amount: 10,
-        stock: 999,
-      },
-      {
-        id: 'RWD-03',
-        title: 'KopiSquad Stainless Tumbler',
-        category: 'Merchandise',
-        cost_type: 'POINTS',
-        cost_amount: 1500,
-        stock: 15,
-      },
-      {
-        id: 'RWD-04',
-        title: '1x Manual Brew V60 Single Origin',
-        category: 'Beverage',
-        cost_type: 'STAMPS',
-        cost_amount: 10,
-        stock: 999,
-      },
-      {
-        id: 'RWD-05',
-        title: 'KopiSquad Canvas Tote Bag',
-        category: 'Merchandise',
-        cost_type: 'POINTS',
-        cost_amount: 850,
-        stock: 25,
-      },
-    ],
-  };
+  const catalog: CatalogConfig = clone(CATALOG);
 
   const users: Record<string, UserProfile> = {
     [DEMO_CUSTOMER_PHONE]: {
@@ -1047,66 +954,17 @@ export async function createGroupOrder(
   const state = loadState();
   const normalizedPhone = normalizeWhatsAppPhone(input.host_phone);
 
-  const host = state.users[normalizedPhone];
-  if (!host) {
-    throw new Error(
-      'Login dengan WhatsApp terlebih dahulu untuk membuat Group Order.',
-    );
-  }
-
-  const validItems = input.items.filter((i) => i.quantity > 0);
-  if (validItems.length === 0) {
-    throw new Error(
-      'Tambahkan minimal 1 pesanan kopi untuk memulai Group Order.',
-    );
-  }
-
-  const lineItems: GroupOrderLineItem[] = [];
-  let totalAmount = 0;
-  let bonusStamps = 0;
-
-  for (const item of validItems) {
-    const menu = state.catalog.menu_items.find((m) => m.id === item.menu_id);
-    if (!menu) {
-      throw new Error(`Item menu ${item.menu_id} tidak ditemukan.`);
-    }
-    totalAmount += menu.price * item.quantity;
-    bonusStamps += menu.bonus_stamp * item.quantity;
-    lineItems.push({
-      menu_id: menu.id,
-      name: menu.name,
-      price: menu.price,
-      quantity: item.quantity,
-      bonus_stamp: menu.bonus_stamp,
-      ordered_by: item.ordered_by?.trim() || host.name,
-    });
-  }
-
-  const estimatedStamps =
-    Math.floor(totalAmount / state.catalog.stamp_rule_idr) + bonusStamps;
-  const estimatedPoints = Math.floor(totalAmount / 1000);
-
-  const now = new Date();
-  const groupId = `GRP-${randomAlphaNum(6)}`;
-  const origin =
-    typeof window !== 'undefined' && window.location.origin
-      ? window.location.origin
-      : 'https://kopisquad.app';
-
-  const groupOrder: GroupOrderRecord = {
-    group_id: groupId,
-    title: input.title.trim() || `Ngopi Bareng ${host.name}`,
-    share_link: `${origin}/?group=${groupId}&ref=${host.referral_code}`,
-    host_phone: host.phone,
-    host_name: host.name,
-    items: lineItems,
-    total_amount_idr: totalAmount,
-    estimated_stamps: estimatedStamps,
-    estimated_points: estimatedPoints,
-    status: 'OPEN',
-    created_at: now.toISOString(),
-    expires_at: addMinutesIso(now, 60),
-  };
+  const groupOrder = createGroupOrderDomain({
+    host: state.users[normalizedPhone] ?? null,
+    title: input.title,
+    items: input.items,
+    catalog: state.catalog,
+    groupId: `GRP-${randomAlphaNum(6)}`,
+    origin:
+      typeof window !== 'undefined' && window.location.origin
+        ? window.location.origin
+        : 'https://kopisquad.app',
+  });
 
   state.groupOrders.unshift(groupOrder);
   persistState(state);
