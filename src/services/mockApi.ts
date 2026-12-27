@@ -18,6 +18,9 @@ import type {
   VoucherRecord,
 } from '../types/database';
 
+import {formatWhatsAppDisplay, normalizeWhatsAppPhone} from '../domain/phones';
+import {calcPointsEarned, calcStampsEarned} from '../domain/stamps';
+
 const STORAGE_KEY = 'kopisquad_mock_db_v3';
 const POINTS_EXPIRY_DAYS = 90;
 const VOUCHER_EXPIRY_DAYS = 30;
@@ -95,26 +98,8 @@ function buildUniqueMemberId(
   return `KS-${randomAlphaNum(4)}`;
 }
 
-export function normalizeWhatsAppPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (!digits) return '';
-  if (digits.startsWith('0')) {
-    return `62${digits.slice(1)}`;
-  }
-  if (digits.startsWith('8')) {
-    return `62${digits}`;
-  }
-  return digits;
-}
-
-export function formatWhatsAppDisplay(phone: string): string {
-  const normalized = normalizeWhatsAppPhone(phone);
-  if (!normalized.startsWith('62') || normalized.length < 10) {
-    return normalized;
-  }
-  const local = normalized.slice(2);
-  return `+62 ${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
-}
+/** Delegasi ke modul domain murni `src/domain/phones.ts`. Re-export dipertahankan agar pemanggil lama (komponen UI) tetap berfungsi. */
+export {formatWhatsAppDisplay, normalizeWhatsAppPhone};
 
 function createInitialState(): MockDatabaseState {
   const now = new Date();
@@ -816,9 +801,12 @@ export async function processPosTransaction(
     summaryParts.push(`${entry.quantity}x ${menuItem.name}`);
   }
 
-  const baseStamps = Math.floor(amountIdr / state.catalog.stamp_rule_idr);
-  const stampsEarned = baseStamps + bonusStamps;
-  const pointsEarned = Math.floor(amountIdr / 1000);
+  const stampsEarned = calcStampsEarned(
+    amountIdr,
+    bonusStamps,
+    state.catalog.stamp_rule_idr,
+  );
+  const pointsEarned = calcPointsEarned(amountIdr);
 
   const now = new Date();
   const todayStr = toIsoDateOnly(now);
@@ -1082,9 +1070,12 @@ export async function createGroupOrder(
     });
   }
 
-  const estimatedStamps =
-    Math.floor(totalAmount / state.catalog.stamp_rule_idr) + bonusStamps;
-  const estimatedPoints = Math.floor(totalAmount / 1000);
+  const estimatedStamps = calcStampsEarned(
+    totalAmount,
+    bonusStamps,
+    state.catalog.stamp_rule_idr,
+  );
+  const estimatedPoints = calcPointsEarned(totalAmount);
 
   const now = new Date();
   const groupId = `GRP-${randomAlphaNum(6)}`;

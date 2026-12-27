@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased] - 2026-12-27 — T2: Modul Domain Phone & Stamp Rules (#3)
+### Added
+- `src/domain/phones.ts`: fungsi murni `normalizeWhatsAppPhone` (awalan `0`/`8` → `62`, karakter non-digit dihapus, input kosong → `''`) dan `formatWhatsAppDisplay` (`+62 xxx-xxxx-xxxx`), dapat dieksekusi tanpa window/localStorage.
+- `src/domain/stamps.ts`: `calcBaseStamps` (floor(rupiah/ambang)), `calcStampsEarned` (stamp dasar + bonus menu), dan `calcPointsEarned` (floor(rupiah/1.000)); konstanta langkah poin bersifat lokal modul (konsolidasi ke `constants.ts` dijadwalkan pada ticket penutup T7).
+- `src/domain/phones.test.ts` & `src/domain/stamps.test.ts`: unit test Vitest diletakkan berdekatan dengan modul (batas ambang tepat Rp25.000, bonus menu, kombinasi keduanya, pembulatan floor poin, dan kasus format tampilan).
+
+### Changed
+- `src/services/mockApi.ts`: mendelegasikan komputasi ke modul domain — re-export `normalizeWhatsAppPhone`/`formatWhatsAppDisplay` dari `src/domain/phones.ts`, serta pemakaian `calcStampsEarned`/`calcPointsEarned` di `processPosTransaction` dan `createGroupOrder`. Signature API publik dan perilaku proses tidak berubah (UI tidak disentuh).
+
+### Removed
+- `src/services/mockApi.test.ts`: 5 kasus `normalizeWhatsAppPhone` dari T0.1 dipindah ke `src/domain/phones.test.ts` agar test berdekatan dengan modul (tanpa duplikasi).
+
 ## [Unreleased] - 2026-12-27 — T0.1: Fondasi Test Runner Vitest (#2)
 ### Added
 - Vitest `5.1.2` sebagai devDependency (kompatibel dengan Vite `^8.3.0` yang terpasang), dikunci melalui `bun.lock` (satu-satunya lockfile repo yang dipertahankan; tanpa `package-lock.json` baru).
